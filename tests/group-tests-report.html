@@ -94,9 +94,13 @@ details.format code{font:500 13px/1.4 ui-monospace,Menlo,Consolas,monospace;back
 .field label,.field .lab{font-size:13px;font-weight:500;color:var(--muted)}
 .field input[type=text],.field select{width:100%;padding:8px 10px;border:1px solid #D6D2C8;border-radius:8px;background:#fff;min-height:40px;font-size:14px}
 .field input[type=text]:focus,.field select:focus{border-color:var(--primary)}
-.range{display:flex;align-items:center;gap:12px}
-.range input{flex:1;accent-color:var(--primary)}
-.range output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.pct-in{display:flex;align-items:center;gap:8px}
+.pct-in input{width:96px;padding:8px 10px;border:1px solid #D6D2C8;border-radius:8px;background:#fff;min-height:40px;font-size:14px;font-variant-numeric:tabular-nums}
+.pct-in input:focus{border-color:var(--primary);outline:none}
+.pct-in input[aria-invalid=true]{border-color:#B3261E}
+.pct-in span{color:var(--muted);font-weight:600}
+.fixnote{margin:-6px 0 14px;padding:10px 14px;border:1px solid #E5D2A6;background:#F7EEDC;color:#7A5410;border-radius:8px;font-size:14px;line-height:1.5}
+.fixnote:empty{display:none}
 .check{display:flex;gap:9px;align-items:flex-start;font-size:14px;line-height:1.4;cursor:pointer}
 .check input{margin-top:3px;accent-color:var(--primary);width:16px;height:16px;flex:none}
 .actions{display:grid;gap:10px}
@@ -176,7 +180,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
   .intro{grid-template-columns:1fr;gap:40px;padding-top:36px}
   .sheet{display:none}
   .layout{grid-template-columns:1fr;gap:22px}
-  .panel{position:static;max-height:none}
+  .panel{position:static;max-height:none;order:2}   /* phones and tablets: the report first, then settings and downloads */
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   .jump{display:none}
 }
@@ -219,8 +223,8 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
 <!-- Intro / upload -->
 <section class="wrap intro" id="intro">
   <div>
-    <h1>Group Test Report</h1>
-    <p class="lede">Group Tests Results page file needs to be uploaded</p>
+    <h1>Group-wise tests report</h1>
+    <p class="lede">Upload the Group Tests Results Excel file from CodeTantra. You get test-wise and section-wise results, student rankings, a PDF report and an Excel summary.</p>
     <div class="drop ct-drop" id="drop" role="button" tabindex="0" aria-label="Choose an Excel file or drop it here">
       <span class="ct-drop-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><g class="arr"><path d="M12 18v-6.5M9.2 14.2 12 11.4l2.8 2.8"/></g></svg></span><strong class="ct-drop-t">Drop your Excel export here</strong><span class="ct-drop-s">or <u>click to browse</u></span><span class="ct-drop-fmt"><i>.xlsx</i><i>.xls</i><i>.csv</i></span><span class="ct-drop-note">The Group Tests Results file from CodeTantra</span>
     </div>
@@ -267,6 +271,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
     <div class="filebar">
       <div><span class="file" id="fileName"></span> <span class="meta" id="fileMeta"></span></div>
     </div>
+    <div class="fixnote" id="fixNote" role="status"></div>
     <div class="layout">
       <aside class="panel" aria-label="Report settings">
         <div class="actions">
@@ -292,8 +297,8 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
         <h2>Analysis</h2>
         <div class="field"><label for="fGroup">Section</label><select id="fGroup"></select></div>
         <div class="field">
-          <span class="lab" id="passLab">Pass mark</span>
-          <div class="range"><input type="range" id="fPass" min="30" max="80" step="5" value="50" aria-labelledby="passLab"><output id="passOut" for="fPass">50%</output></div>
+          <label for="fPass">Pass mark (% of maximum marks)</label>
+          <div class="pct-in"><input type="number" id="fPass" min="1" max="100" step="any" value="50" inputmode="decimal"><span aria-hidden="true">%</span></div>
         </div>
         <label class="check"><input type="checkbox" id="fZero" checked><span>Count absence as zero when ranking students</span></label>
         <hr>
@@ -372,8 +377,9 @@ function parseRows(rows){
 
   const batchRe=/^(\d{4})\s*-\s*(\d{4})\s*-?\s*/;
   const cleanGroup=g=>g.replace(batchRe,'').replace(/\s*-\s*Training$/i,'').trim()||g;
-  const students=[];
-  let batch='';
+  const students=[],byId=new Map();
+  let batch='',dupes=0;
+  const outOfRange=[];
   for(let r=hi+1;r<rows.length;r++){
     const row=rows[r]||[];
     const name=cell(row[iName]);
@@ -381,7 +387,14 @@ function parseRows(rows){
     if(!name||/generated\s+by/i.test(name)||/generated\s+by/i.test(idv))continue;
     const gRaw=iGroup>=0?cell(row[iGroup]):'';
     if(!batch){const bm=gRaw.match(batchRe);if(bm)batch=bm[1]+'\u2013'+bm[2];}
-    students.push({id:idv,name,group:gRaw?cleanGroup(gRaw):'All students',scores:tests.map(t=>toNum(row[t.col]))});
+    const scores=tests.map(t=>toNum(row[t.col]));
+    scores.forEach((v,i)=>{if(v!=null&&(v<0||v>tests[i].max))outOfRange.push({name,test:tests[i].label,v,max:tests[i].max});});
+    // A student listed more than once (same Member Id): one row, keeping the higher score for each test.
+    const prev=idv?byId.get(idv):null;
+    if(prev){dupes++;prev.scores=prev.scores.map((p,i)=>p==null?scores[i]:scores[i]==null?p:Math.max(p,scores[i]));continue;}
+    const st={id:idv,name,group:gRaw?cleanGroup(gRaw):'All students',scores};
+    if(idv)byId.set(idv,st);
+    students.push(st);
   }
   if(!students.length)throw new Error('No student rows were found under the header row.');
   const f0=tests[0].full;
@@ -390,7 +403,7 @@ function parseRows(rows){
   let program=f0.replace(/[-\s_]*test[\s\-_]*\d+.*$/i,'').replace(batchRe,'').replace(/^[-\s]+|[-\s]+$/g,'');
   program=program.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[-_]+/g,' ').trim();
   const groups=[...new Set(students.map(s=>s.group))].sort(natural);
-  return {students,tests,groups,meta:{batch,program,rowsRead:students.length}};
+  return {students,tests,groups,meta:{batch,program,rowsRead:students.length,dupes,outOfRange}};
 }
 
 /* ---------- analysis ---------- */
@@ -441,13 +454,13 @@ function analyze(ds,opts){
     gs.forEach(s=>s.scores.forEach((v,i)=>{if(v!=null)all.push(v/ds.tests[i].max);}));
     const grows=sorted.filter(r=>r.group===g);
     return {name:g,n:gs.length,perTest,part:gs.length&&T?all.length/(gs.length*T):0,
-      avgPct:mean(all),passPct:all.length?all.filter(okPass).length/all.length:null,
+      avgPct:mean(all),passPct:(()=>{const a=grows.filter(r=>r.att>0);return a.length?a.filter(r=>okPass(r.avgPct)).length/a.length:null;})(),
       allAttended:grows.filter(r=>r.att===T).length,atRisk:grows.filter(r=>r.lowScore||r.never).length};
   });
   const allP=[];
   S.forEach(s=>s.scores.forEach((v,i)=>{if(v!=null)allP.push(v/ds.tests[i].max);}));
   const kpi={N,T,attempts:allP.length,possible:N*T,participation:N&&T?allP.length/(N*T):0,
-    avgPct:mean(allP),passPct:allP.length?allP.filter(okPass).length/allP.length:null,
+    avgPct:mean(allP),passPct:(()=>{const a=rows.filter(r=>r.att>0);return a.length?a.filter(r=>okPass(r.avgPct)).length/a.length:null;})(),
     allAttended:rows.filter(r=>r.att===T).length,never:rows.filter(r=>r.never).length,
     atRisk:rows.filter(r=>r.lowScore).length,lowAtt:rows.filter(r=>r.lowAtt&&!r.never).length,
     excellent:rows.filter(r=>r.avgPct!=null&&r.avgPct>=0.8).length};
@@ -512,7 +525,7 @@ function buildInsights(A){
 function summarySheets(A){
   const tests=[['S.No','Test','Max marks','Students','Appeared','Absent','Participation %','Average marks','Average %','Median','Highest','Lowest','Pass rate % (of appeared)','Full marks scored']];
   A.tests.forEach((t,i)=>tests.push([i+1,t.label,t.max,A.N,t.appeared,t.absent,Math.round(t.part*1000)/10,t.avg==null?'':Math.round(t.avg*100)/100,t.avgPct==null?'':Math.round(t.avgPct*1000)/10,t.median==null?'':t.median,t.high==null?'':t.high,t.low==null?'':t.low,t.passPct==null?'':Math.round(t.passPct*1000)/10,t.perfect]));
-  const secs=[['S.No','Section','Students','Participation %','Average %','Pass rate %','Attempted all tests','Below pass mark or no attempts',...A.tests.map(t=>t.label+' avg %'),...A.tests.map(t=>t.label+' participation %')]];
+  const secs=[['S.No','Section','Students','Participation %','Average %','Students averaging pass mark %','Attempted all tests','Below pass mark or no attempts',...A.tests.map(t=>t.label+' avg %'),...A.tests.map(t=>t.label+' participation %')]];
   A.groups.forEach((g,i)=>secs.push([i+1,g.name,g.n,Math.round(g.part*1000)/10,g.avgPct==null?'':Math.round(g.avgPct*1000)/10,g.passPct==null?'':Math.round(g.passPct*1000)/10,g.allAttended,g.atRisk,...g.perTest.map(x=>x.avgPct==null?'':Math.round(x.avgPct*1000)/10),...g.perTest.map(x=>Math.round(x.part*1000)/10)]));
   const stu=[['S.No','Member Id','Name','Section',...A.tests.map(t=>t.label+' (/'+t.max+')'),'Tests attempted','Total marks','Out of','Average % (attempted)','Overall %','Status','Rank']];
   const stuRow=(r,i)=>[i+1,r.id,r.name,r.group,...r.scores.map(v=>v==null?'Absent':v),r.att,r.total,r.maxAll,r.avgPct==null?'':Math.round(r.avgPct*1000)/10,Math.round(r.overallPct*1000)/10,statusText(r),r.rank];
@@ -582,7 +595,7 @@ function buildPdf(jsPDF,A,cfg,img){
       fc(HEAD);doc.rect(M,y,CW,rh+0.8,'F');font('helvetica','bold',fs);tc(INK);
       let x=M;cols.forEach(c=>{
         const al=c.a||'l',tx=al==='r'?x+c.w-1.8:al==='c'?x+c.w/2:x+1.8;
-        doc.text(fit(c.h,c.w-3.4),tx,y+rh-1.7,{align:al==='r'?'right':al==='c'?'center':'left'});x+=c.w;
+        doc.text(fit(c.h,c.w-2),tx,y+rh-1.7,{align:al==='r'?'right':al==='c'?'center':'left'});x+=c.w;   // headers may use the cell padding, so "S.No" fits
       });
       dc(INK);doc.setLineWidth(0.3);doc.line(M,y+rh+0.8,W-M,y+rh+0.8);y+=rh+0.8;
     };
@@ -644,7 +657,7 @@ function buildPdf(jsPDF,A,cfg,img){
     [String(K.N),'Students'],
     [pc(K.participation),'Participation'],
     [pc(K.avgPct),'Average score'],
-    [pc(K.passPct),'Pass rate ('+A.pass+'% or more)'],
+    [pc(K.passPct),'Students averaging '+A.pass+'% or more'],
     [K.allAttended+'/'+K.N,'Attempted every test']
   ];
   const kw=CW/5;
@@ -696,12 +709,19 @@ function buildPdf(jsPDF,A,cfg,img){
       {h:'Attempted all',w:24,a:'r',v:g=>String(g.allAttended)},
       {h:'At risk',w:26,a:'r',v:g=>String(g.atRisk)}
     ],rows:A.groups,fill:(g,ci)=>ci===4&&g.avgPct!=null?TINT[bandOf(g.avgPct).key]:null});
-    const tw=Math.floor((CW-10-38)/A.T*10)/10;
-    const mcols=fn=>[sno,{h:'Section',w:CW-10-tw*A.T,v:g=>g.name},...A.tests.map((t,i)=>({h:t.label,w:tw,a:'r',v:g=>fn(g.perTest[i])}))];
+    // one column per test, at least 11 mm wide so "100%" fits; more tests than that are split into parts
+    const mPer=Math.floor((CW-10-38)/11),mParts=Math.ceil(A.T/mPer),mSize=Math.ceil(A.T/mParts);
+    const mChunks=[];for(let s=0;s<A.T;s+=mSize)mChunks.push(A.tests.slice(s,s+mSize).map(t=>t.index));
+    const matrixTables=fn=>mChunks.forEach((idx,pi)=>{
+      const tw=Math.floor((CW-10-38)/idx.length*10)/10;
+      if(mChunks.length>1){ensure(20);font('helvetica','bold',8.6);tc(MUTED);doc.text(T(`Tests ${A.tests[idx[0]].label.replace('Test ','')} to ${A.tests[idx[idx.length-1]].label.replace('Test ','')} (part ${pi+1} of ${mChunks.length})`),M,y+3);y+=5.5;}
+      table({cols:[sno,{h:'Section',w:CW-10-tw*idx.length,v:g=>g.name},...idx.map(i=>({h:tw<13?A.tests[i].label.replace('Test ','T'):A.tests[i].label,w:tw,a:'r',v:g=>pc(fn(g.perTest[i]))}))],
+        rows:A.groups,fill:(g,ci)=>ci>1?bandFill(fn(g.perTest[idx[ci-2]])):null});
+    });
     h3('Average score by test and section');
-    table({cols:mcols(x=>pc(x.avgPct)),rows:A.groups,fill:(g,ci)=>ci>1?bandFill(g.perTest[ci-2].avgPct):null});
+    matrixTables(x=>x.avgPct);
     h3('Participation by test and section');
-    table({cols:mcols(x=>pc(x.part)),rows:A.groups,fill:(g,ci)=>ci>1?bandFill(g.perTest[ci-2].part):null});
+    matrixTables(x=>x.part);
   }
 
   /* students */
@@ -739,24 +759,33 @@ function buildPdf(jsPDF,A,cfg,img){
   if(cfg.annexure){
     newPage();
     h2('Student-wise results',(A.multiGroup?'Grouped by section, each ':'Each')+' ranked '+(A.opts.absentZero?'by total marks (absence counted as zero).':'by average % on attempted tests.')+' Abs means the student did not appear. Cell colours follow the score bands.');
-    const tw=Math.max(9,Math.min(15,Math.floor(72/A.T*10)/10));
     const withSection=!A.multiGroup;
     const testsStart=withSection?3:2;
-    const buildCols=()=>[
+    // When the tests don't fit across one page (each needs at least 9 mm next to a 38 mm name column),
+    // they are split into parts of equal size; every part repeats S.No, name, attempted, average and rank.
+    const fixedW=10+(withSection?20:0)+13+15+10,nameMin=38,testMin=9;
+    const perPart=Math.max(1,Math.floor((CW-fixedW-nameMin)/testMin));
+    const parts=Math.ceil(A.T/perPart),partSize=Math.ceil(A.T/parts);
+    const tw=Math.max(testMin,Math.min(15,Math.floor((CW-fixedW-40)/partSize*10)/10));
+    const chunks=[];for(let s=0;s<A.T;s+=partSize)chunks.push(A.tests.slice(s,s+partSize).map(t=>t.index));
+    const buildCols=idx=>[
       sno,
       {h:'Name',w:40,v:r=>r.name},
       ...(withSection?[{h:'Section',w:20,v:r=>r.group}]:[]),
-      ...A.tests.map((t,i)=>({h:t.label.replace('Test ','T'),w:tw,a:'c',v:r=>r.scores[i]==null?'Abs':String(r.scores[i])})),
+      ...idx.map(i=>({h:A.tests[i].label.replace('Test ','T'),w:tw,a:'c',v:r=>r.scores[i]==null?'Abs':String(r.scores[i])})),
       {h:'Att.',w:13,a:'c',v:r=>r.att+'/'+A.T},
       {h:'Avg %',w:15,a:'r',v:r=>pc(r.avgPct)},
       {h:'Rank',w:10,v:r=>String(r.rank)}
     ];
     const renderAnnexTable=rows=>{
-      const cols=buildCols();
-      const tot=cols.reduce((a,c)=>a+c.w,0);cols[1].w+=CW-tot;
-      table({cols,rows,fs:7.6,rh:5.3,
-        fill:(r,ci)=>{if(ci>=testsStart&&ci<testsStart+A.T){const v=r.scores[ci-testsStart];return v==null?null:bandFill(v/A.tests[ci-testsStart].max);}if(ci===cols.length-2)return bandFill(r.avgPct);return null;},
-        style:(r,ci)=>ci>=testsStart&&ci<testsStart+A.T&&r.scores[ci-testsStart]==null?{color:MUTED}:null});
+      chunks.forEach((idx,pi)=>{
+        if(chunks.length>1){ensure(26);font('helvetica','bold',8.6);tc(MUTED);doc.text(T(`Tests ${A.tests[idx[0]].label.replace('Test ','')} to ${A.tests[idx[idx.length-1]].label.replace('Test ','')} (part ${pi+1} of ${chunks.length})`),M,y+3);y+=5.5;}
+        const cols=buildCols(idx);
+        const tot=cols.reduce((a,c)=>a+c.w,0);cols[1].w+=CW-tot;
+        table({cols,rows,fs:7.6,rh:5.3,
+          fill:(r,ci)=>{const k=ci-testsStart;if(k>=0&&k<idx.length){const v=r.scores[idx[k]];return v==null?null:bandFill(v/A.tests[idx[k]].max);}if(ci===cols.length-2)return bandFill(r.avgPct);return null;},
+          style:(r,ci)=>{const k=ci-testsStart;return k>=0&&k<idx.length&&r.scores[idx[k]]==null?{color:MUTED}:null;}});
+      });
     };
     if(A.multiGroup){
       const order=[...new Set(A.rows.map(r=>r.group))].sort(natural);
@@ -776,7 +805,7 @@ function buildPdf(jsPDF,A,cfg,img){
   h2('About these figures');
   bullets([
     {tone:'info',text:'Participation is the number of students who appeared divided by the number of students in scope. Students marked Absent or with an empty cell are counted as not appeared.'},
-    {tone:'info',text:'Average score, median, highest and lowest are calculated only on students who appeared. The pass rate is the share of those students who scored '+A.pass+'% or more.'},
+    {tone:'info',text:'Average score, median, highest and lowest are calculated only on students who appeared. For each test, the pass rate is the share of students who appeared and scored '+A.pass+'% or more. For a section or the whole group, it is the share of students (who attempted at least one test) whose average on the tests they attempted is '+A.pass+'% or more.'},
     {tone:'info',text:'Score bands: 80% and above, 60% to 79%, 40% to 59%, and below 40%. A student is listed as needing attention when their average on attempted tests is below the pass mark, when they attempted fewer than half of the tests, or when they attempted none.'},
     {tone:'info',text:'Observations and follow-up points are generated automatically from the numbers in this report and should be reviewed before action is taken.'}
   ]);
@@ -800,6 +829,13 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const state={ds:null,fileName:'',opts:{group:'all',pass:50,absentZero:true},
   cfg:{title:'',institution:'',preparedBy:'',annexure:true,names:true,logo:null},A:null,charts:[],
   limit:25,sort:{key:'rank',dir:1},q:''};
+
+/* ---------- remembered between visits (this browser only) ---------- */
+const MEM={org:'ctr.group.org',by:'ctr.group.by',logo:'ctr.group.logo'};
+const memGet=k=>{try{return localStorage.getItem(MEM[k])||'';}catch(e){return '';}};
+const memSet=(k,v)=>{try{v?localStorage.setItem(MEM[k],v):localStorage.removeItem(MEM[k]);}catch(e){/* storage full or blocked: not remembered */}};
+state.cfg.institution=memGet('org');state.cfg.preparedBy=memGet('by');
+try{const l=memGet('logo');if(l)state.cfg.logo=JSON.parse(l);}catch(e){state.cfg.logo=null;}
 
 /* ---------- toast ---------- */
 let toastTimer;
@@ -839,8 +875,15 @@ function start(ds,name){
   $('#intro').hidden=true;$('#app').hidden=false;$('#jump').hidden=false;$('#replaceTop').hidden=false;
   $('#fileName').textContent=name;
   $('#fileMeta').textContent=`${pl(ds.students.length,'student')}, ${pl(ds.tests.length,'test')}, ${pl(ds.groups.length,'section')}`;
+  const notes=[],m=ds.meta,oor=m.outOfRange;
+  if(m.dupes)notes.push(`${pl(m.dupes,'row')} repeated a Member Id already in the sheet. Each student is counted once, keeping their higher score for each test.`);
+  if(oor.length){
+    const ex=oor.slice(0,3).map(o=>`${o.name}, ${o.test}: ${o.v} out of ${o.max}`).join('; ');
+    notes.push(`${pl(oor.length,'score')} ${oor.length===1?'is':'are'} below 0 or above the test's maximum marks (${ex}${oor.length>3?'; …':''}). Check these in the export; percentages for them will be below 0% or above 100%.`);
+  }
+  $('#fixNote').textContent=notes.join(' ');
   $('#fTitle').value=state.cfg.title;
-  $('#fPass').value=50;$('#passOut').textContent='50%';$('#fZero').checked=true;
+  $('#fPass').value=50;$('#fPass').removeAttribute('aria-invalid');$('#fZero').checked=true;
   const sel=$('#fGroup');
   sel.innerHTML='<option value="all">All sections</option>'+ds.groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
   sel.value='all';
@@ -971,7 +1014,7 @@ function renderReport(){
     return;
   }
   const kpis=[[String(K.N),'','Students'],[Math.round(K.participation*100),'%','Participation'],[Math.round(K.avgPct*100),'%','Average score'],
-    [K.passPct==null?'-':Math.round(K.passPct*100),K.passPct==null?'':'%','Pass rate at '+A.pass+'% or more'],[K.allAttended,'/'+K.N,'Attempted every test']];
+    [K.passPct==null?'-':Math.round(K.passPct*100),K.passPct==null?'':'%','Students averaging '+A.pass+'% or more'],[K.allAttended,'/'+K.N,'Attempted every test']];
   const testsRows=A.tests.map((t,i)=>`<tr><td class="num">${i+1}</td><td>${esc(t.label)}<small>out of ${t.max}</small></td><td class="num">${t.appeared}</td><td class="num">${t.absent}</td><td class="num">${pc(t.part)}</td><td class="num">${m1(t.avg)}</td><td class="num ${heat(t.avgPct)}">${pc(t.avgPct)}</td><td class="num">${n1(t.median)}</td><td class="num">${n1(t.high)}</td><td class="num">${n1(t.low)}</td><td class="num">${pc(t.passPct)}</td></tr>`).join('');
   const groupRows=A.groups.map((g,i)=>`<tr><td class="num">${i+1}</td><td>${esc(g.name)}</td><td class="num">${g.n}</td><td class="num">${pc(g.part)}</td><td class="num ${heat(g.avgPct)}">${pc(g.avgPct)}</td><td class="num">${pc(g.passPct)}</td><td class="num">${g.allAttended}</td><td class="num">${g.atRisk}</td></tr>`).join('');
   const matrix=(fn)=>`<div class="scroll"><table class="tbl"><thead><tr><th class="num">S.No</th><th>Section</th>${A.tests.map(t=>`<th class="num">${esc(t.label)}</th>`).join('')}</tr></thead><tbody>${A.groups.map((g,i)=>`<tr><td class="num">${i+1}</td><td>${esc(g.name)}</td>${g.perTest.map(x=>{const v=fn(x);return `<td class="num ${heat(v)}">${pc(v)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -1013,7 +1056,7 @@ function renderReport(){
 
   ${A.multiGroup?`<section class="blk" id="s-sections">
     <h2>Section comparison</h2>
-    <p class="lead">Section-wise participation and average scores. Table cells are shaded by score band.</p>
+    <p class="lead">Section-wise participation and average scores. Pass rate is the share of students whose average is ${A.pass}% or more. Table cells are shaded by score band.</p>
     <div class="scroll"><table class="tbl"><thead><tr><th class="num">S.No</th><th>Section</th><th class="num">Students</th><th class="num">Participation</th><th class="num">Avg score</th><th class="num">Pass rate</th><th class="num">Attempted all</th><th class="num">At risk</th></tr></thead><tbody>${groupRows}</tbody></table></div>
     <h3 class="sub-h">Average score by test and section</h3>${matrix(x=>x.avgPct)}
     <h3 class="sub-h">Participation by test and section</h3>${matrix(x=>x.part)}
@@ -1115,6 +1158,7 @@ function readLogo(file){
 }
 function setLogo(logo){
   state.cfg.logo=logo;
+  memSet('logo',logo?JSON.stringify(logo):'');
   const rl=$('#rpLogo');if(rl){rl.src=logo?logo.url:'';rl.hidden=!logo;}
   const th=$('#logoThumb');if(th){th.src=logo?logo.url:'';th.hidden=!logo;}
   const cl=$('#btnLogoClear');if(cl)cl.hidden=!logo;
@@ -1168,6 +1212,7 @@ async function downloadXlsx(){
 /* ---------- events ---------- */
 function init(){
   const drop=$('#drop'),file=$('#file');
+  $('#fOrg').value=state.cfg.institution;$('#fBy').value=state.cfg.preparedBy;setLogo(state.cfg.logo);
   drop.addEventListener('click',pickFile);
   drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickFile();}});
   ['dragenter','dragover'].forEach(t=>window.addEventListener(t,e=>{e.preventDefault();if(!state.ds)drop.classList.add('over');}));
@@ -1176,7 +1221,7 @@ function init(){
   file.addEventListener('change',()=>{if(file.files[0])loadFile(file.files[0]);});
   $('#replaceTop').addEventListener('click',pickFile);
   $('#fTitle').addEventListener('input',e=>{state.cfg.title=e.target.value;const t=$('#rpTitle');if(t)t.textContent=e.target.value;});
-  $('#fOrg').addEventListener('input',e=>{state.cfg.institution=e.target.value;const t=$('#rpOrg');if(t)t.textContent=e.target.value;});
+  $('#fOrg').addEventListener('input',e=>{state.cfg.institution=e.target.value;memSet('org',e.target.value.trim());const t=$('#rpOrg');if(t)t.textContent=e.target.value;});
   $('#btnLogo').addEventListener('click',()=>$('#fLogo').click());
   $('#fLogo').addEventListener('change',async()=>{
     const f=$('#fLogo').files[0];if(!f)return;
@@ -1186,10 +1231,16 @@ function init(){
     $('#fLogo').value='';
   });
   $('#btnLogoClear').addEventListener('click',()=>setLogo(null));
-  $('#fBy').addEventListener('input',e=>{state.cfg.preparedBy=e.target.value;});
+  $('#fBy').addEventListener('input',e=>{state.cfg.preparedBy=e.target.value;memSet('by',e.target.value.trim());});
   $('#fGroup').addEventListener('change',e=>{state.opts.group=e.target.value;state.limit=25;refresh();});
-  $('#fPass').addEventListener('input',e=>{$('#passOut').textContent=e.target.value+'%';});
-  $('#fPass').addEventListener('change',e=>{state.opts.pass=+e.target.value;refresh();});
+  const setPass=e=>{
+    const v=parseFloat(e.target.value);
+    if(!(v>0&&v<=100)){e.target.setAttribute('aria-invalid','true');return;}
+    e.target.removeAttribute('aria-invalid');
+    if(v!==state.opts.pass){state.opts.pass=v;refresh();}
+  };
+  $('#fPass').addEventListener('change',setPass);
+  $('#fPass').addEventListener('keydown',e=>{if(e.key==='Enter')setPass(e);});
   $('#fZero').addEventListener('change',e=>{state.opts.absentZero=e.target.checked;refresh();});
   $('#fAnnex').addEventListener('change',e=>{state.cfg.annexure=e.target.checked;});
   $('#fNames').addEventListener('change',e=>{state.cfg.names=e.target.checked;if(state.A)refresh();});

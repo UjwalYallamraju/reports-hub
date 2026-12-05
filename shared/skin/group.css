@@ -44,3 +44,6 @@ h1{background:none;color:#ECEAE4}
 .tag{background:#262A31;color:var(--ct-muted)}
 .tag.warn{background:var(--ct-red-soft);color:var(--ct-red-ink)}
 .toast{background:#ECEAE4;color:#15171C}
+.pct-in input{background:var(--ct-field);border-color:var(--ct-line2);color:var(--ct-ink)}
+.pct-in input:focus{box-shadow:0 0 0 3px rgba(240,138,75,.25)}
+.fixnote{background:#2A2418;border-color:#5A4A24;color:#E8C27A}
