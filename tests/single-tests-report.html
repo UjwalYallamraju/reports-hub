@@ -56,6 +56,7 @@ aside{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .file-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;padding:4px;font-size:13px;font-weight:600}
 .linkbtn:hover{text-decoration:underline}
+.near-cap .near-gap{display:inline-block;width:auto;padding:2px 8px;margin:0 2px;font-size:inherit}
 .start-over{display:block;margin-top:10px;padding:4px 0;color:var(--ink2);font-weight:500}
 .add-file{display:block;position:relative;font-size:13px;color:var(--accent);font-weight:600;cursor:pointer;margin-top:4px}
 .add-file input{position:absolute;opacity:0;width:1px;height:1px}
@@ -191,6 +192,7 @@ const state = {
   opts: {below: true, notAtt: true, scorecard: true},
   sort: {key: 'avg', dir: -1},
   ssort: {key: 'group', dir: 1},
+  nearGap: 3,                                   // "close to passing" = up to this many marks below the pass mark
   filter: {q: '', group: '', status: 'all', limit: 100},
   A: null
 };
@@ -505,6 +507,13 @@ function reasonText(reasons) {
   const parts = Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ${k.toLowerCase()}`);
   return parts.length ? ` (${parts.join(', ')})` : '';
 }
+// Students who attempted and scored below the pass mark by no more than state.nearGap marks.
+function nearMiss(list) {
+  const {pass} = state.meta, gap = state.nearGap;
+  return list.filter(a => a.score < pass && a.score >= pass - gap)
+    .sort((a, b) => cmpNat(a.group, b.group) || b.score - a.score || cmpNat(a.name, b.name));
+}
+const marksWord = n => `${num(n)} ${n === 1 ? 'mark' : 'marks'}`;
 function insightsAll(A) {
   const {max, pass} = state.meta, s = A.all, out = [];
   if (A.hasNA) out.push(`${s.n} of ${s.registered} registered students (${pct(s.part)}) attempted the test. ${s.notAtt} did not attempt${reasonText(s.reasons)}.`);
@@ -512,6 +521,8 @@ function insightsAll(A) {
   out.push(`The average score is ${num(s.avg)}/${max} (${pct(s.avgPct)}) with a median of ${num(s.median)}. ${pct(s.passRate)} of students who attempted (${s.passCount}) cleared the pass mark of ${num(pass)}.`);
   if (s.full > 0) out.push(`${s.full} students (${pct(s.fullPct)} of attempts) scored full marks. ${s.below} scored below the pass mark.`);
   else out.push(`No student scored full marks. ${s.below} scored below the pass mark.`);
+  const nm = nearMiss(state.att).length;
+  if (nm) out.push(`${nm} ${nm === 1 ? 'student was' : 'students were'} within ${marksWord(state.nearGap)} of the pass mark; a short revision or re-test could move them over the line.`);
   const gs = A.groups.filter(g => g.st.n >= 5);
   if (gs.length > 1) {
     const byAvg = [...gs].sort((a, b) => b.st.avg - a.st.avg), hi = byAvg[0], lo = byAvg[byAvg.length - 1];
@@ -615,6 +626,16 @@ function topBottom(list) {
   const top = [...list].sort((a, b) => b.score - a.score || cmpNat(a.name, b.name)).slice(0, k);
   const bottom = [...list].sort((a, b) => a.score - b.score || cmpNat(a.name, b.name)).slice(0, k);
   return {k, top, bottom};
+}
+function nearHTML(A) {
+  const {pass, max} = state.meta, list = nearMiss(state.att), multi = A.groups.length > 1;
+  const pick = `<select class="field near-gap" id="f-near" aria-label="How many marks below the pass mark">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === state.nearGap ? 'selected' : ''}>${marksWord(n)}</option>`).join('')}</select>`;
+  const counts = multi && list.length ? `<p class="hint">${A.groups.map(g => [g.label, list.filter(a => a.group === g.key).length]).filter(x => x[1]).map(x => `${esc(x[0])}: ${x[1]}`).join(' · ')}</p>` : '';
+  const body = list.map((a, i) => `<tr><td>${i + 1}</td><td class="l">${esc(a.id)}</td><td class="l">${esc(a.name)}</td>${multi ? `<td class="l">${esc(groupLabel(a.group))}</td>` : ''}<td>${num(a.score)}/${num(max)}</td><td>${num(pass - a.score)}</td></tr>`).join('');
+  return `<div class="sec" id="near"><h2>Close to passing (${list.length})</h2>
+    <p class="cap near-cap">Students who scored below the pass mark of ${num(pass)} by no more than ${pick}.</p>${counts}
+    ${list.length ? `<div class="tablewrap"><table><thead><tr><th>S.No</th><th class="l">Member ID</th><th class="l">Name</th>${multi ? '<th class="l">Group</th>' : ''}<th>Score</th><th>Marks short</th></tr></thead><tbody>${body}</tbody></table></div>`
+      : `<p class="hint">No student scored within ${marksWord(state.nearGap)} below the pass mark.</p>`}</div>`;
 }
 function topBottomHTML(A) {
   const tb = topBottom(state.att), max = state.meta.max;
@@ -841,6 +862,7 @@ function renderMain() {
     ${groupChartsHTML(A)}
     ${groupQualityHTML(A)}
     ${spreadHTML(A)}
+    ${nearHTML(A)}
     ${topBottomHTML(A)}
     <div class="sec"><h2>Key insights</h2><ul class="insights">${insightsAll(A).map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
     <div class="sec"><h2>Group-wise performance</h2><p class="cap">Select a column heading to sort.</p><div class="tablewrap" id="gtable">${groupTableHTML(A)}</div></div>
@@ -1204,6 +1226,13 @@ async function buildPdf(groupKey) {
 
   const gName = x => groupLabel(x.group);
   if (state.opts.below) {
+    const near = nearMiss(attList);
+    R.heading(`Close to passing (${near.length})`, `Scored below the pass mark of ${num(pass)} by no more than ${marksWord(state.nearGap)}. A short revision or re-test could move them over the line.`, 100);
+    if (!near.length) R.bullets([`No student scored within ${marksWord(state.nearGap)} below the pass mark.`]);
+    else if (g) R.table([{label: 'S.No', w: 36}, {label: 'Member ID', w: 104}, {label: 'Name', w: 235}, {label: 'Score', w: 70, align: 'right'}, {label: 'Marks short', w: 70, align: 'right'}], near.map((a, i) => [i + 1, a.id, a.name, `${num(a.score)}/${num(max)}`, num(pass - a.score)]));
+    else R.table([{label: 'S.No', w: 36}, {label: 'Member ID', w: 90}, {label: 'Name', w: 180}, {label: 'Group', w: 89}, {label: 'Score', w: 60, align: 'right'}, {label: 'Marks short', w: 60, align: 'right'}], near.map((a, i) => [i + 1, a.id, a.name, groupLabel(a.group), `${num(a.score)}/${num(max)}`, num(pass - a.score)]));
+  }
+  if (state.opts.below) {
     const list = attList.filter(a => a.score < pass).sort((a, b) => cmpNat(a.group, b.group) || b.score - a.score || cmpNat(a.name, b.name));
     R.heading(`Students below the pass mark (${list.length})`, `Scored under ${num(pass)} out of ${num(max)}. ${g ? 'Sorted by score, highest first.' : 'Shown group by group, then sorted by score, highest first.'}`, 100);
     if (!list.length) R.bullets(['Every student who attempted the test cleared the pass mark.']);
@@ -1308,7 +1337,7 @@ function excelSummary() {
   if (A.hasNA) sum.push(['Registered', s.registered], ['Attempted', s.n], ['Not attempted', s.notAtt], ['Participation %', r1n(s.part)]);
   else sum.push(['Attempted', s.n]);
   sum.push(['Average score', r1n(s.avg)], ['Average %', r1n(s.avgPct)], ['Median score', r1n(s.median)], ['Highest', s.hi], ['Lowest', s.lo],
-    ['Pass rate %', r1n(s.passRate)], ['At or above pass mark', s.passCount], ['Below pass mark', s.below], ['Full marks', s.full],
+    ['Pass rate %', r1n(s.passRate)], ['At or above pass mark', s.passCount], ['Below pass mark', s.below], [`Within ${num(state.nearGap)} marks of passing`, nearMiss(state.att).length], ['Full marks', s.full],
     ['Prepared by', m.preparedBy], ['Generated', new Date().toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})]);
   const groups = [['Group', ...(A.hasNA ? ['Registered'] : []), 'Attempted', ...(A.hasNA ? ['Not attempted', 'Participation %'] : []), 'Average', 'Average %', 'Pass rate %', 'Full marks', 'Below pass']];
   A.groups.forEach(g => groups.push([g.label, ...(A.hasNA ? [g.st.registered] : []), g.st.n, ...(A.hasNA ? [g.st.notAtt, r1n(g.st.part)] : []),
@@ -1317,7 +1346,9 @@ function excelSummary() {
   const studs = [['Rank', 'Member ID', 'Name', 'Email', 'Group', 'Score', 'Out of', 'Score %', 'Result']];
   [...state.att].sort((a, b) => cmpNat(a.group, b.group) || b.score - a.score || cmpNat(a.name, b.name))
     .forEach(a => studs.push([rank.get(a), a.id, a.name, a.email, groupLabel(a.group), a.score, max, max ? r1n(a.score / max * 100) : '', a.score >= pass ? 'Pass' : 'Below pass']));
-  const sheets = [{name: 'Summary', rows: sum, boldCol0: true}, {name: 'Groups', rows: groups, freeze: true}, {name: 'Students', rows: studs, freeze: true}];
+  const near = [['Member ID', 'Name', 'Email', 'Group', 'Score', 'Out of', 'Marks short']];
+  nearMiss(state.att).forEach(a => near.push([a.id, a.name, a.email, groupLabel(a.group), a.score, max, r1n(pass - a.score)]));
+  const sheets = [{name: 'Summary', rows: sum, boldCol0: true}, {name: 'Groups', rows: groups, freeze: true}, {name: 'Students', rows: studs, freeze: true}, {name: 'Close to passing', rows: near, freeze: true}];
   if (A.hasNA) {
     const na = [['Member ID', 'Name', 'Email', 'Group', 'Last activity']];
     [...A.na].sort((a, b) => cmpNat(a.group, b.group) || cmpNat(a.name, b.name)).forEach(a => na.push([a.id, a.name, a.email, groupLabel(a.group), a.reason]));
@@ -1363,6 +1394,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'o-notAtt') state.opts.notAtt = t.checked;
   else if (t.id === 'o-scorecard') state.opts.scorecard = t.checked;
   else if (t.id === 'f-group') { state.filter.group = t.value; state.filter.limit = 100; $('#stbl').innerHTML = studentsHTML(); }
+  else if (t.id === 'f-near') { state.nearGap = +t.value; renderMain(); const n = $('#f-near'); if (n) n.focus(); }
   else if (t.id === 'f-status') { state.filter.status = t.value; state.filter.limit = 100; $('#stbl').innerHTML = studentsHTML(); }
 });
 document.addEventListener('input', e => {
