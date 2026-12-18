@@ -41,6 +41,7 @@ h1{font-size:21px;margin:0 0 2px}#ttl{outline:none;border-bottom:1px dashed tran
 .dz{display:block;border:2px dashed #EBC3A8;border-radius:10px;padding:20px;text-align:center;cursor:pointer;color:var(--mut);background:var(--card)}
 .dz:hover{border-color:var(--pri);background:#F1EEE7}.dz input{display:none}.dz b{color:var(--ink);display:block;font-size:15px}
 .fmt{margin-top:10px;font-size:12.5px;color:var(--mut)}.fmt summary{cursor:pointer;color:var(--ink);font-weight:600}.fmt ul{margin:6px 0 0;padding-left:18px}
+.msg,.cut-err{color:var(--bad);font-weight:600;font-size:13.5px;margin-top:10px}.msg:empty,.cut-err:empty{display:none}#cfg input[aria-invalid=true]{border-color:var(--bad)}.ovh{font-size:11.5px;color:var(--mut)}
 .chip{display:inline-block;background:var(--okbg);color:var(--ok);border-radius:5px;padding:2px 10px;margin:8px 6px 0 0;font-size:12px;font-weight:600}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -63,7 +64,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <header class="ct-bar"><div class="wrap">
 <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M3 21h18"/><path d="M14 8h6v6"/></svg></span><div class="ct-th-t"><b>Sectional cut-off report</b><small>Qualification by section cut-offs, for any company's mock test</small></div></div>
-<nav id="modes"><button data-m="single" class="on">Single test</button><button data-m="multi">Growth across tests</button></nav><div id="pdfbox" hidden><label class="ck"><input type="checkbox" id="incl" checked>Include student list</label><button class="pb" id="pdf">Download complete PDF</button><select id="pdfb" title="Choose a batch"></select><button class="pb alt" id="pdfB">Download batch PDF</button><button class="pb alt" id="pdfN" title="Separate list for the academic coordinator">Not attempted PDF</button></div></div></header>
+<nav id="modes"><button data-m="single" class="on">Single test</button><button data-m="multi">Growth across tests</button></nav><div id="pdfbox" hidden><label class="ck"><input type="checkbox" id="incl" checked>Include student list</label><button class="pb" id="pdf">Download complete PDF</button><button class="pb alt" id="xls">Download Excel</button><select id="pdfb" title="Choose a batch"></select><button class="pb alt" id="pdfB">Download batch PDF</button><button class="pb alt" id="pdfN" title="Separate list for the academic coordinator">Not attempted PDF</button></div></div></header>
 <main class="wrap">
 <section class="card" id="up"><label class="dz ct-drop" id="dz"><input id="fi" type="file" accept=".xlsx,.xls,.csv"><span class="ct-drop-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><g class="arr"><path d="M12 18v-6.5M9.2 14.2 12 11.4l2.8 2.8"/></g></svg></span><b class="ct-drop-t">Drop your Excel export here</b><span class="ct-drop-s">or <u>click to browse</u></span><span class="ct-drop-fmt"><i>.xlsx</i><i>.xls</i><i>.csv</i></span><span class="ct-drop-note" id="hint"></span></label>
 <details class="fmt"><summary>What the sheet needs</summary><ul>
@@ -71,17 +72,21 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 <li>One column per section with its maximum marks in brackets, for example <i>Coding (20M)</i>, <i>Aptitude (30)</i> or <i>Verbal (15 Marks)</i>. Total columns are ignored; the total is added up from the sections.</li>
 <li>A <b>Status</b> column (Completed / Submitted) marks who attempted. Without it, any student with section scores counts as attempted.</li>
 <li>For growth view, name files with the test number, e.g. <i>Test-01.xlsx</i>, <i>Test-02.xlsx</i>, so they are compared in order.</li>
+<li>If a student appears twice in one sheet, the row with the higher total is kept.</li>
 </ul></details>
-<div id="files"></div></section>
+<div id="files"></div><div class="msg" id="msg" role="alert"></div></section>
 <section class="card" id="cfg" hidden></section>
 <div id="out"></div></main>
 <script>
-const S={title:'',co:'',scope:'',mode:'single',tests:[],cut:{},ov:40,sel:0,q:'',bf:'',rf:'',tf:'',sk:'tot',sd:-1,md:-1,open:new Set(),P:[]};
+const ORG_KEY='ctr.cutoff.org',S={ovSet:false,title:'',co:(()=>{try{return localStorage.getItem(ORG_KEY)||''}catch(e){return ''}})(),scope:'',mode:'single',tests:[],cut:{},ov:40,sel:0,q:'',bf:'',rf:'',tf:'',sk:'tot',sd:-1,md:-1,open:new Set(),P:[]};
 const $=s=>document.querySelector(s),pc=(a,b)=>b?a/b*100:0,f1=x=>(Math.round(x*10)/10).toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,last=a=>a[a.length-1];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),cut=n=>S.cut[n]??40;
 const PAL=['#2F5D8A','#2E7D5B','#B7791F','#4F7C82','#B3261E','#8A8F98'],pct={min:0,max:100,ticks:{callback:v=>v+'%'}};
 let CH=[];
+const showMsg=t=>{const m=$('#msg');m.textContent=t||'';if(t)m.scrollIntoView({block:'center',behavior:'smooth'})};
+// whole marks without decimals, otherwise one decimal
+const fm=x=>Math.abs(x-Math.round(x))<1e-9?String(Math.round(x)):f1(x);
 function chart(id,cfg){const c=$('#'+id);if(c)CH.push(new Chart(c,cfg))}
 const base={responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10}}}};
 const ln=(label,data,color,v)=>({label,data,borderColor:color,backgroundColor:color,tension:.25,pointRadius:5,borderWidth:3,vals:v}),pcl={max:100,ticks:{callback:v=>v+'%'}},hx={grid:{display:false}},tk={maxRotation:0,autoSkip:false};
@@ -97,28 +102,42 @@ const dl=d=>`<span class="${d>.5?'gd':d<-.5?'bd':''}">${(d>0?'▲ +':d<0?'▼ ':
 // Column detection works for CodeTantra-style exports and other platforms' sheets.
 const SEC=/\(\s*(\d+(?:\.\d+)?)\s*(?:m|marks?)?\s*\)\s*$/i;
 const DONE=/^(completed?|submitted|auto[\s-]?submitted|attempted|finished|evaluated|ended)\b/i;
-async function load(files){const T=[];
+async function load(files){const T=[],E=[];
  for(const f of files){try{
   const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
   if(!rows.length)continue;
   const H=Object.keys(rows[0]),col=re=>H.find(h=>re.test(String(h).trim()));
   const cE=col(/^e-?mail(\s*id)?$/i),cId=col(/^(member\s*id|student\s*id|roll\s*(no|number)|reg(istration)?\s*(no|number)|user\s*id|id)\.?$/i),cN=col(/^(name|student\s*name|full\s*name|candidate\s*name)$/i),cG=col(/^(groups?|batch(es)?|class|branch)$/i),cS=col(/^(status|test\s*status|attempt\s*status)$/i);
-  const secs=H.filter(h=>SEC.test(String(h))&&!/total|overall|grand|percent|%/i.test(h)&&rows.some(r=>+r[h]>0)).map(h=>({h,n:String(h).replace(SEC,'').trim()||String(h),max:+String(h).match(SEC)[1]}));
-  if(!secs.length){alert(`No section columns found in ${f.name}. Section headings need their maximum marks in brackets, for example "Coding (20M)" or "Aptitude (30)".`);continue}
+  const secs=H.filter(h=>SEC.test(String(h))&&!/total|overall|grand|percent|%/i.test(h)&&+String(h).match(SEC)[1]>0&&rows.some(r=>r[h]!=null&&String(r[h]).trim()!==''&&!isNaN(+r[h]))).map(h=>({h,n:String(h).replace(SEC,'').trim()||String(h),max:+String(h).match(SEC)[1]}));
+  if(!secs.length){E.push(`No section columns found in ${f.name}. Section headings need their maximum marks in brackets, for example "Coding (20M)" or "Aptitude (30)".`);continue}
   const num=(/Test[\s_-]*(\d+)/i.exec(f.name)||[])[1];
-  const st=rows.filter(r=>(cN&&r[cN]!=null&&String(r[cN]).trim())||(cId&&r[cId]!=null)).map(r=>{const sc={};let tot=0;secs.forEach(c=>{sc[c.n]=+r[c.h]||0;tot+=sc[c.n]});
+  const st0=rows.filter(r=>(cN&&r[cN]!=null&&String(r[cN]).trim())||(cId&&r[cId]!=null)).map(r=>{const sc={};let tot=0;secs.forEach(c=>{sc[c.n]=+r[c.h]||0;tot+=sc[c.n]});
    const em=cE?String(r[cE]??''):'',id=cId&&r[cId]!=null?String(r[cId]):'-',stv=cS?String(r[cS]??'').trim():'';
    const has=secs.some(c=>r[c.h]!=null&&r[c.h]!==''&&!isNaN(+r[c.h]));
    return{em,id,k:em.toLowerCase().trim()||(id!=='-'?id:String(r[cN]||'').toLowerCase().trim()),name:cN&&r[cN]!=null?String(r[cN]):'-',batch:cG&&r[cG]!=null&&String(r[cG]).trim()?String(r[cG]).trim().replace(/.*Batch-?\s*/i,'Batch '):'All students',att:stv?DONE.test(stv):has,sc,tot}});
-  T.push({name:num?'Test '+num:f.name.replace(/\.(xlsx|xls|csv)$/i,''),o:num?+num:T.length,date:(/\d{2}-\d{2}-\d{4}/.exec(f.name)||[''])[0],secs,max:secs.reduce((a,c)=>a+c.max,0),st});
- }catch(e){alert('Could not read '+f.name+'. Please upload the original .xlsx result sheet.')}}
+  // the same student listed twice: keep the attempted row, then the higher total
+  const U=new Map();st0.forEach(x=>{const o=U.get(x.k);if(!o||(x.att&&!o.att)||(x.att===o.att&&x.tot>o.tot))U.set(x.k,x)});const st=[...U.values()],dup=st0.length-st.length;
+  T.push({name:num?'Test '+num:f.name.replace(/\.(xlsx|xls|csv)$/i,''),o:num?+num:T.length,date:(/\d{2}-\d{2}-\d{4}/.exec(f.name)||[''])[0],secs,max:secs.reduce((a,c)=>a+c.max,0),st,dup});
+ }catch(e){E.push('Could not read '+f.name+'. Please upload the original .xlsx result sheet.')}}
+ showMsg(E.join(' '));
  return T.sort((a,b)=>a.o-b.o)}
 async function onFiles(fl){fl=[...fl];if(S.mode==='single')fl=fl.slice(0,1);const T=await load(fl);if(!T.length)return;
  S.tests=T;S.sel=T.length-1;S.open.clear();
- const names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];names.forEach(n=>S.cut[n]??=40);buildCfg(names);
- $('#files').innerHTML=T.map(t=>`<span class="chip">${esc(t.name)} ${t.date} - ${t.st.length} students</span>`).join('');render()}
+ const names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];names.forEach(n=>S.cut[n]??=40);if(!S.ovSet)S.ov=Math.round(last(T).max*.4);buildCfg(names);
+ $('#files').innerHTML=T.map(t=>`<span class="chip">${esc(t.name)} ${t.date} - ${t.st.length} students${t.dup?`, ${t.dup} repeated row${t.dup>1?'s':''} merged`:''}</span>`).join('');render()}
 function buildCfg(names){const c=$('#cfg');c.hidden=false;
- c.innerHTML=`<h3>Qualification rules</h3><p class="m" style="margin:0 0 12px">A student qualifies only when every section meets its cut-off and the total meets the overall minimum. Enter the cut-offs announced for this company's test; every figure below updates instantly.</p><div class="g k" style="margin:0"><label>Company or exam name<input type="text" id="co" value="${esc(S.co)}" placeholder="e.g. Infosys, TCS NQT, Accenture"></label><label>Overall minimum (marks)<input type="number" id="ov" value="${S.ov}"></label><label>Set all sections to (%)<input type="number" id="gl" value="" placeholder="e.g. 40"></label>${names.map(n=>`<label>${esc(n)} minimum (%)<input type="number" class="cs" data-n="${esc(n)}" value="${cut(n)}"></label>`).join('')}</div>`}
+ c.innerHTML=`<h3>Qualification rules</h3><p class="m" style="margin:0 0 12px">A student qualifies only when every section meets its cut-off and the total meets the overall minimum. Enter the cut-offs announced for this company's test; every figure below updates instantly.</p><div class="g k" style="margin:0"><label>Company or exam name<input type="text" id="co" value="${esc(S.co)}" placeholder="e.g. Infosys, TCS NQT, Accenture"></label><label>Overall minimum (marks)<input type="number" id="ov" min="0" step="any" value="${S.ov}"><span class="ovh" id="ovh"></span></label><label>Set all sections to (%)<input type="number" id="gl" min="0" max="100" step="any" value="" placeholder="e.g. 40"></label>${names.map(n=>`<label>${esc(n)} minimum (%)<input type="number" class="cs" min="0" max="100" step="any" data-n="${esc(n)}" value="${cut(n)}"></label>`).join('')}</div><div class="cut-err" id="cutErr" role="alert"></div>`;ovHint()}
+const ovHint=()=>{const h=$('#ovh'),t=S.tests[S.sel];if(h&&t)h.textContent=`${f1(pc(S.ov,t.max))}% of ${fm(t.max)} marks`};
+// Cut-offs are applied only when every box holds a valid number; otherwise the boxes are marked and the last valid values stay in use.
+function readCfg(){const ov=$('#ov'),cs=[...document.querySelectorAll('.cs')],T=Math.max(...S.tests.map(t=>t.max)),bad=[];let msg='';
+ const num=i=>i.value.trim()===''?NaN:+i.value;
+ if(isNaN(num(ov))){msg='Enter the overall minimum in marks.';bad.push(ov)}
+ else if(num(ov)<0){msg='The overall minimum cannot be below 0.';bad.push(ov)}
+ else if(num(ov)>T){msg=`The overall minimum cannot be more than the total of ${fm(T)} marks.`;bad.push(ov)}
+ cs.forEach(i=>{const v=num(i);if(isNaN(v)||v<0||v>100){bad.push(i);msg=msg||`Each section minimum must be a percentage from 0 to 100 (check ${i.dataset.n}).`}});
+ [ov,...cs].forEach(i=>bad.includes(i)?i.setAttribute('aria-invalid','true'):i.removeAttribute('aria-invalid'));
+ $('#cutErr').textContent=msg?msg+' The report still uses the last valid values.':'';
+ if(msg)return;S.ov=num(ov);cs.forEach(i=>S.cut[i.dataset.n]=num(i));ovHint();render()}
 
 function prep(t){t.st.forEach(s=>{s.f=t.secs.filter(c=>pc(s.sc[c.n],c.max)<cut(c.n)).map(c=>c.n);s.tp=s.tot>=S.ov;s.q=s.att&&!s.f.length&&s.tp;s.pct=pc(s.tot,t.max)})}
 function stats(t){const a=t.st.filter(s=>s.att),q=a.filter(s=>s.q);
@@ -143,22 +162,30 @@ function single(){const t=S.tests[S.sel],s=stats(t),B=[...new Set(t.st.map(x=>x.
   near?`<b>${near}</b> students miss exactly one section, the group where targeted coaching pays back fastest.`:'',
   bb.length>1?`<b>${esc(bb[0].b)}</b> leads on qualification (${f1(pc(bb[0].q,bb[0].n))}%); <b>${esc(last(bb).b)}</b> trails (${f1(pc(last(bb).q,last(bb).n))}%).`:''])+
  `<div class="g g2"><div class="card"><h3>Average score by section (red marker = cutoff)</h3><div class="ch"><canvas id="c1"></canvas></div></div><div class="card"><h3>Share of attempters clearing each section</h3><div class="ch"><canvas id="c2"></canvas></div></div></div>
- <div class="g g2"><div class="card"><h3>Score distribution (red = below overall cutoff)</h3><div class="ch"><canvas id="c3"></canvas></div></div><div class="card"><h3>Outcome of all registered students</h3><div class="ch"><canvas id="c4"></canvas></div></div></div>
+ <div class="g g2"><div class="card"><h3>Score distribution in marks (red = below the overall minimum)</h3><div class="ch"><canvas id="c3"></canvas></div></div><div class="card"><h3>Outcome of all registered students</h3><div class="ch"><canvas id="c4"></canvas></div></div></div>
  <div class="g g2"><div class="card"><h3>Outcome by batch</h3><div class="ch"><canvas id="c5"></canvas></div></div><div class="card"><h3>Batch-wise results</h3><div class="tw"><table><tr><th>Batch</th><th class="c">Registered</th><th class="c">Attempted</th><th class="c">Qualified</th><th class="c">Qualified %</th><th class="c">Avg score %</th></tr>${bs.map(x=>`<tr><td>${esc(x.b)}</td><td class="c">${x.enr}</td><td class="c">${x.n}</td><td class="c">${x.q}</td><td class="c"><b>${f1(pc(x.q,x.n))}%</b></td><td class="c">${f1(x.avg)}%</td></tr>`).join('')}</table></div></div></div>
  <div class="card"><h2>Student results</h2><div class="m">Red cells are below the section cutoff. Click a column heading to sort.</div><div class="np flt"><input id="q" placeholder="Search name or member ID" value="${esc(S.q)}"><select id="bf"><option value="">All batches</option>${B.map(b=>`<option ${S.bf===b?'selected':''}>${esc(b)}</option>`).join('')}</select><select id="rf"><option value="">All results</option>${['Qualified','Sectional fail','Below overall cutoff','Not attempted'].map(b=>`<option ${S.rf===b?'selected':''}>${b}</option>`).join('')}</select></div><div class="tw" id="tb"></div></div>
  <div class="card"><h2>Students below sectional cutoff</h2><div class="m">Section-wise lists of attempted students who scored under the minimum, lowest scores first. Each section is split by batch. A student below more than one cutoff appears in each of those tables.</div><div id="sb"></div></div>`;
 
- const m=s.sec.map(x=>x.n),lb=m.map(n=>n.split(' ')),ovp=pc(S.ov,t.max),OL=['Qualified','Sectional fail','Below overall cutoff','Not attempted'],OC=[css('--ok'),css('--wn'),css('--bad'),css('--mut')];
+ const m=s.sec.map(x=>x.n),lb=m.map(n=>n.split(' ')),OL=['Qualified','Sectional fail','Below overall cutoff','Not attempted'],OC=[css('--ok'),css('--wn'),css('--bad'),css('--mut')];
  chart('c1',{type:'bar',data:{labels:m,datasets:[{label:'Average score %',data:s.sec.map(x=>x.avg),backgroundColor:css('--dblue'),borderRadius:4,barThickness:24,vals:true,cutv:m.map(cut)}]},options:{...base,indexAxis:'y',layout:{padding:{right:40}},plugins:{legend:{display:false}},scales:{x:pct,y:hx}}});
  chart('c2',{type:'bar',data:{labels:lb,datasets:[{label:'% clearing cutoff',data:s.sec.map(x=>x.pass),backgroundColor:s.sec.map(x=>x.pass<50?css('--bad'):x.pass<75?css('--wn'):css('--ok')),borderRadius:4,maxBarThickness:46,vals:true}]},options:{...base,layout:{padding:{top:18}},plugins:{legend:{display:false}},scales:{y:pct,x:{...hx,ticks:tk}}}});
- const bins=Array(10).fill(0);s.a.forEach(x=>bins[Math.min(9,Math.floor(x.pct/10))]++);
- chart('c3',{type:'bar',data:{labels:bins.map((_,i)=>i*10+'-'+(i+1)*10+'%'),datasets:[{label:'Students',data:bins,backgroundColor:bins.map((_,i)=>i*10+10<=ovp?css('--bad'):i*10<ovp?css('--wn'):css('--dblue')),borderRadius:4,vals:true,fmt:v=>String(v)}]},options:{...base,layout:{padding:{top:18}},plugins:{legend:{display:false}},scales:{x:{...hx,ticks:{maxRotation:0}},y:{ticks:{precision:0}}}}});
+ const bins=hist(s.a.map(x=>x.tot),t.max,S.ov);
+ chart('c3',{type:'bar',data:{labels:bins.map(b=>b.label),datasets:[{label:'Students',data:bins.map(b=>b.n),backgroundColor:bins.map(b=>b.pass?css('--dblue'):css('--bad')),borderRadius:4,vals:true,fmt:v=>String(v)}]},options:{...base,layout:{padding:{top:18}},plugins:{legend:{display:false}},scales:{x:{...hx,ticks:{maxRotation:0}},y:{ticks:{precision:0}}}}});
  const oc=OL.map(n=>t.st.filter(x=>lab(x)[1]===n).length);
  chart('c4',{type:'doughnut',data:{labels:OL.map((n,i)=>`${n}: ${oc[i]} (${f1(pc(oc[i],s.enr))}%)`),datasets:[{data:oc,backgroundColor:OC,borderColor:css('--card'),borderWidth:2}]},options:{...base,cutout:'58%',plugins:{legend:{position:'right',labels:{boxWidth:12,font:{size:12}}}}}});
  chart('c5',{type:'bar',data:{labels:B,datasets:OL.map((n,i)=>({label:n,data:B.map(b=>t.st.filter(x=>x.batch===b&&lab(x)[1]===n).length),backgroundColor:OC[i],seg:true}))},options:{...base,indexAxis:'y',layout:{padding:{right:56}},scales:{x:{stacked:true,ticks:{precision:0}},y:{stacked:true,grid:{display:false}}}}});
  tbl()}
-function tblS(){const t=S.tests[S.sel],k=S.sk,sc=t.secs,v=x=>k==='name'?x.name.toLowerCase():k==='batch'?x.batch:k==='id'?+x.id||0:k==='tot'?x.tot:k==='res'?R(x):x.sc[k],q=S.q.toLowerCase();
- const rows=t.st.filter(x=>(!q||x.name.toLowerCase().includes(q)||x.id.includes(q))&&(!S.bf||x.batch===S.bf)&&(!S.rf||lab(x)[1]===S.rf)).sort((a,b)=>(v(a)>v(b)?1:v(a)<v(b)?-1:0)*S.sd);
+// Bars 10% of the total wide, with one edge on the overall minimum, so no bar mixes students above and below it.
+// Ranges are [lo, hi); the top bar ends at the total and includes it.
+function hist(v,max,cut){const size=max/10,P=Math.min(Math.max(cut,0),max),e=[];
+ for(let x=P;x>1e-9;x-=size)e.unshift(x);if(!e.length||e[0]>1e-9)e.unshift(0);
+ let x=P+size;for(;x<max-1e-9;x+=size)e.push(x);e.push(x);
+ const b=[];for(let i=0;i<e.length-1;i++){const lt=i===e.length-2,lo=e[i],hi=lt?max:e[i+1];if(hi-lo<1e-9&&!lt)continue;b.push({lo,hi,last:lt,n:0,pass:lo>=P-1e-9,label:lt&&hi-lo<1e-9?fm(lo):fm(lo)+'-'+fm(hi)})}
+ v.forEach(s=>{let k=b.findIndex(r=>s>=r.lo-1e-9&&(s<r.hi-1e-9||r.last));if(k<0)k=s<0?0:b.length-1;b[k].n++});return b}
+function tblS(){const t=S.tests[S.sel],k=S.sk,sc=t.secs,v=x=>k==='name'?x.name.toLowerCase():k==='batch'?x.batch:k==='id'?x.id:k==='tot'?x.tot:k==='res'?R(x):x.sc[k],q=S.q.toLowerCase();
+ const cmp=(a,b)=>{const x=v(a),y=v(b);return typeof x==='string'?x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'}):x-y};
+ const rows=t.st.filter(x=>(!q||x.name.toLowerCase().includes(q)||x.id.toLowerCase().includes(q))&&(!S.bf||x.batch===S.bf)&&(!S.rf||lab(x)[1]===S.rf)).sort((a,b)=>cmp(a,b)*S.sd);
  const hd=ty=>`<tr><th>#</th><th data-k="id">Member ID</th><th data-k="name">Name</th><th data-k="batch">Batch</th>${ty<2?sc.map(c=>`<th class="c" data-k="${esc(c.n)}">${esc(c.n)}<br><small>/${c.max}, min ${Math.ceil(cut(c.n)*c.max/100-1e-9)}</small></th>`).join('')+`<th class="c" data-k="tot">Total<br><small>/${t.max}</small></th><th data-k="res">Result</th>`+(ty===1?'<th>Below cutoff in</th>':''):''}</tr>`;
  const rw=(x,i,ty)=>{const l=lab(x);return`<tr><td>${i+1}</td><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.batch)}</td>${ty<2?sc.map(c=>`<td class="c ${pc(x.sc[c.n],c.max)<cut(c.n)?'lo':''}">${x.sc[c.n]}</td>`).join('')+`<td class="c"><b>${x.tot}</b></td><td><span class="b ${l[0]}">${l[1]}</span></td>`+(ty===1?`<td class="m">${esc(x.f.join(', '))}</td>`:''):''}</tr>`};
  const G=[['Qualified students','ok',rows.filter(x=>x.q),0],['Not qualified students','bad',rows.filter(x=>x.att&&!x.q),1],['Not attempted students','na',rows.filter(x=>!x.att),2]];
@@ -184,14 +211,14 @@ function multi(){const T=S.tests,N=T.length;
   sd.length?`Strongest section growth: <b>${esc(sd[0].n)}</b> (${dl(sd[0].d)} pts). Weakest: <b>${esc(last(sd).n)}</b> (${dl(last(sd).d)} pts).`:'',
   Math.max(...parts)-Math.min(...parts)>20?`Participation ranged from ${f1(Math.min(...parts))}% to ${f1(Math.max(...parts))}%. Read whole-cohort averages with care and prefer the like-for-like view.`:''])+
  `
- <div class="card"><h2>Sectional growth</h2><div class="m">Average score per section, with the share of attempters clearing the cutoff in brackets.</div><div class="tw"><table><tr><th>Section</th>${T.map(t=>`<th class="c">${esc(t.name)}</th>`).join('')}<th class="c">Change (pts)</th></tr>${names.map(n=>{const c=ST.map(s=>s.sec.find(x=>x.n===n)),v=c.filter(Boolean);return`<tr><td><b>${esc(n)}</b> <small>min ${cut(n)}%</small></td>${c.map(x=>x?`<td class="c" style="background:rgba(18,168,123,${(x.avg*.0055).toFixed(2)})">${f1(x.avg)}% <small>(${f1(x.pass)}%)</small></td>`:'<td class="c">-</td>').join('')}<td class="c">${v.length>1?dl(last(v).avg-v[0].avg):'-'}</td></tr>`}).join('')}<tr><td><b>Overall score</b></td>${ST.map(s=>`<td class="c"><b>${f1(s.avg)}%</b></td>`).join('')}<td class="c">${dl(last(ST).avg-ST[0].avg)}</td></tr></table></div></div>
- <div class="card"><h2>Batch-wise qualification rate</h2><div class="m">Qualified students as a share of those who attempted.</div><div class="tw"><table><tr><th>Batch</th>${T.map(t=>`<th class="c">${esc(t.name)}</th>`).join('')}<th class="c">Change (pts)</th></tr>${B.map(b=>{const v=T.map(t=>{const a=t.st.filter(x=>x.batch===b&&x.att);return a.length?pc(a.filter(x=>x.q).length,a.length):null}),nn=v.filter(x=>x!=null);return`<tr><td>${esc(b)}</td>${v.map(x=>x==null?'<td class="c">-</td>':`<td class="c" style="background:rgba(18,168,123,${(x*.0055).toFixed(2)})">${f1(x)}%</td>`).join('')}<td class="c">${nn.length>1?dl(last(nn)-nn[0]):'-'}</td></tr>`}).join('')}</table></div></div>
+ <div class="card"><h2>Sectional growth</h2><div class="m">Average score per section, with the share of attempters clearing the cutoff in brackets.</div><div class="tw"><table><tr><th>Section</th>${T.map(t=>`<th class="c">${esc(t.name)}</th>`).join('')}<th class="c">Change (pts)</th></tr>${names.map(n=>{const c=ST.map(s=>s.sec.find(x=>x.n===n)),v=c.filter(Boolean);return`<tr><td><b>${esc(n)}</b> <small>min ${cut(n)}%</small></td>${c.map(x=>x?`<td class="c" style="background:rgba(46,125,91,${(x.avg*.0035).toFixed(2)})">${f1(x.avg)}% <small>(${f1(x.pass)}%)</small></td>`:'<td class="c">-</td>').join('')}<td class="c">${v.length>1?dl(last(v).avg-v[0].avg):'-'}</td></tr>`}).join('')}<tr><td><b>Overall score</b></td>${ST.map(s=>`<td class="c"><b>${f1(s.avg)}%</b></td>`).join('')}<td class="c">${dl(last(ST).avg-ST[0].avg)}</td></tr></table></div></div>
+ <div class="card"><h2>Batch-wise qualification rate</h2><div class="m">Qualified students as a share of those who attempted.</div><div class="tw"><table><tr><th>Batch</th>${T.map(t=>`<th class="c">${esc(t.name)}</th>`).join('')}<th class="c">Change (pts)</th></tr>${B.map(b=>{const v=T.map(t=>{const a=t.st.filter(x=>x.batch===b&&x.att);return a.length?pc(a.filter(x=>x.q).length,a.length):null}),nn=v.filter(x=>x!=null);return`<tr><td>${esc(b)}</td>${v.map(x=>x==null?'<td class="c">-</td>':`<td class="c" style="background:rgba(46,125,91,${(x*.0035).toFixed(2)})">${f1(x)}%</td>`).join('')}<td class="c">${nn.length>1?dl(last(nn)-nn[0]):'-'}</td></tr>`}).join('')}</table></div></div>
  <div class="g g2">${[['Top improvers',[...P].sort((a,b)=>b.d-a.d).filter(m=>m.d>0).slice(0,10)],['Needs attention: biggest declines',[...P].sort((a,b)=>a.d-b.d).filter(m=>m.d<0).slice(0,10)]].map(([h,l])=>`<div class="card"><h3>${h}</h3><div class="tw"><table><tr><th>Name</th><th>Batch</th><th class="c">First</th><th class="c">Latest</th><th class="c">Change</th></tr>${l.map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.batch)}</td><td class="c">${f1(m.r[0].s.pct)}%</td><td class="c">${f1(last(m.r).s.pct)}%</td><td class="c">${dl(m.d)}</td></tr>`).join('')}</table></div></div>`).join('')}</div>
  <div class="card"><h2>Student growth tracker</h2><div class="m">Total marks per test, green when qualified and red when not. Click a student for the section-wise breakdown.</div><div class="np flt"><input id="q" placeholder="Search name or member ID" value="${esc(S.q)}"><select id="bf"><option value="">All batches</option>${B.map(b=>`<option ${S.bf===b?'selected':''}>${esc(b)}</option>`).join('')}</select><select id="tf"><option value="">All trends</option>${['Improving','Stable','Declining'].map(b=>`<option ${S.tf===b?'selected':''}>${b}</option>`).join('')}</select></div><div class="tw" id="tb"></div></div>`;
 
  tbl()}
 function tblM(){const T=S.tests,names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];
- const rows=S.P.filter(m=>(!S.q||m.name.toLowerCase().includes(S.q.toLowerCase())||m.id.includes(S.q))&&(!S.bf||m.batch===S.bf)&&(!S.tf||m.tr===S.tf)).sort((a,b)=>(b.d-a.d)*-S.md);
+ const rows=S.P.filter(m=>(!S.q||m.name.toLowerCase().includes(S.q.toLowerCase())||m.id.toLowerCase().includes(S.q.toLowerCase()))&&(!S.bf||m.batch===S.bf)&&(!S.tf||m.tr===S.tf)).sort((a,b)=>(b.d-a.d)*-S.md);
  const det=m=>`<table class="in"><tr><th>Section</th>${T.map(t=>`<th class="c">${esc(t.name)}</th>`).join('')}<th class="c">Change (pts)</th></tr>${names.map(n=>{const p=T.map((t,i)=>{const r=m.r.find(r=>r.i===i),c=t.secs.find(c=>c.n===n);return r&&c?{v:r.s.sc[n],p:pc(r.s.sc[n],c.max),m:c.max}:null}),v=p.filter(Boolean);return`<tr><td>${esc(n)}</td>${p.map(x=>x?`<td class="c ${x.p<cut(n)?'lo':''}">${x.v}/${x.m}</td>`:'<td class="c">-</td>').join('')}<td class="c">${v.length>1?dl(last(v).p-v[0].p):'-'}</td></tr>`}).join('')}</table>`;
  const bt=[...new Set(rows.map(m=>m.batch))].sort();$('#tb').innerHTML=bt.map(b=>{const rs=rows.filter(m=>m.batch===b);return`<div class="grp"><h3>${esc(b)} <span class="b na">${rs.length} students</span></h3><div class="tw"><table><tr><th>Member ID</th><th>Name</th><th>Batch</th>${T.map(t=>`<th class="c">${esc(t.name)}<br><small>/${t.max}</small></th>`).join('')}<th class="c" data-k="d">Change (pts) ${S.md<0?'▼':'▲'}</th><th>Trend</th></tr>${rs.map(m=>`<tr class="dr" data-k="${esc(m.k)}"><td>${esc(m.id)}</td><td>${esc(m.name)}</td><td>${esc(m.batch)}</td>${T.map((t,i)=>{const r=m.r.find(r=>r.i===i);return`<td class="c ${r?(r.s.q?'gd':'bd'):''}">${r?r.s.tot:'-'}</td>`}).join('')}<td class="c">${dl(m.d)}</td><td><span class="b ${m.tr==='Improving'?'ok':m.tr==='Declining'?'bad':'na'}">${m.tr}</span></td></tr>${S.open.has(m.k)?`<tr class="dt"><td colspan="${T.length+5}">${det(m)}</td></tr>`:''}`).join('')}</table></div></div>`}).join('')||'<p class="m">No students match the filters.</p>'}
 const tbl=()=>{S.mode==='single'?tblS():tblM();titleize()};
@@ -203,9 +230,9 @@ function render0(){CH.forEach(c=>c.destroy());CH=[];S.tests.forEach(prep);Chart.
  if(!S.tests.length){$('#out').innerHTML=`<div class="card empty"><span class="ct-sleepy" aria-hidden="true"><img src="../shared/brand/logo-hero.png" alt=""></span><h2>Nothing to report yet</h2><p style="margin:-4px 0 12px">Upload a result sheet above to see the analysis.</p><p>Single test: one exam's section scores, bottlenecks, batch results and a student-wise qualification list.<br>Growth across tests: trends in qualification, sectional averages and each student's progress.<br>Files stay in your browser and are never uploaded anywhere.</p></div>`;return}
  S.mode==='single'?single():multi()}
 document.addEventListener('input',e=>{const t=e.target,id=t.id;
- if(id==='ttl'){S.title=t.textContent.trim()}else if(id==='co'){S.co=t.value;if(!S.title){const h=$('#ttl');if(h)h.textContent=defTitle()}}else if(id==='ov'){S.ov=+t.value||0;render()}else if(id==='gl'){if(t.value==='')return;document.querySelectorAll('.cs').forEach(i=>{i.value=t.value;S.cut[i.dataset.n]=+t.value||0});render()}
- else if(t.classList.contains('cs')){S.cut[t.dataset.n]=+t.value||0;render()}
- else if(id==='sel'){S.sel=+t.value;render()}else if(id==='q'||id==='bf'||id==='rf'||id==='tf'){S[id]=t.value;tbl()}});
+ if(id==='ttl'){S.title=t.textContent.trim()}else if(id==='co'){S.co=t.value;try{const v=t.value.trim();v?localStorage.setItem(ORG_KEY,v):localStorage.removeItem(ORG_KEY)}catch(e){}if(!S.title){const h=$('#ttl');if(h)h.textContent=defTitle()}}else if(id==='ov'){S.ovSet=true;readCfg()}else if(id==='gl'){const g=t.value.trim();if(g===''){t.removeAttribute('aria-invalid');return}if(isNaN(+g)||+g<0||+g>100){t.setAttribute('aria-invalid','true');$('#cutErr').textContent='"Set all sections to" must be a percentage from 0 to 100.';return}t.removeAttribute('aria-invalid');document.querySelectorAll('.cs').forEach(i=>i.value=g);readCfg()}
+ else if(t.classList.contains('cs')){readCfg()}
+ else if(id==='sel'){S.sel=+t.value;ovHint();render()}else if(id==='q'||id==='bf'||id==='rf'||id==='tf'){S[id]=t.value;tbl()}});
 document.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
  if(mb){S.mode=mb.dataset.m;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b===mb));setMode();render();return}
  const th=e.target.closest('th[data-k]');if(th){const k=th.dataset.k;if(S.mode==='single'){S.sd=S.sk===k?-S.sd:(k==='name'||k==='batch'?1:-1);S.sk=k}else S.md=-S.md;tbl();return}
@@ -223,9 +250,28 @@ async function pdf(scope,na){
   const doc=buildPdf(na),nm=na?'Not_Attempted_Students_'+S.tests[S.sel].name:S.mode==='single'?'Performance_Report_'+S.tests[S.sel].name:'Growth_Report_'+S.tests.length+'_Tests';
   const pre=S.title&&!na?slug(S.title)+'_':S.co.trim()?slug(S.co)+'_':'';
   doc.save((pre+nm+(scope?'_'+scope:'')).replace(/\s+/g,'_').replace(/[^A-Za-z0-9_.-]/g,'')+'.pdf');
- }catch(e){alert('Could not create the PDF: '+((e&&(e.message||e.code))||e))}
+ }catch(e){console.error(e);showMsg('Could not create the PDF: '+((e&&(e.message||e.code))||e))}
  finally{out.style.width='';Chart.defaults.devicePixelRatio=window.devicePixelRatio||1;prev==null?root.removeAttribute('data-theme'):root.setAttribute('data-theme',prev);S.scope='';S.tests=sv.t;S.bf=sv.bf;render();$('#pdf').disabled=$('#pdfB').disabled=$('#pdfN').disabled=false;btn.textContent=t0}
 }
+// Excel copy of the report: plain numbers so the sheets can be sorted and filtered.
+function xls(){const wb=XLSX.utils.book_new(),r1=x=>Math.round(x*10)/10,pre=S.title?slug(S.title)+'_':S.co.trim()?slug(S.co)+'_':'';
+ const add=(name,aoa,w)=>{const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=(w||aoa[0].map(()=>14)).map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,name)};
+ const title=$('#ttl')?$('#ttl').textContent.trim():defTitle();
+ if(S.mode==='single'){const t=S.tests[S.sel],s=stats(t),B=[...new Set(t.st.map(x=>x.batch))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  add('Summary',[['Report',title],['Test',t.name],['Date',t.date],['Company or exam',S.co.trim()],['Total marks',t.max],['Overall minimum (marks)',S.ov],...t.secs.map(c=>[c.n+' minimum (%)',cut(c.n)]),
+   ['Registered',s.enr],['Attempted',s.a.length],['Qualified',s.q.length],['Qualified (% of attempted)',r1(s.qr)],['Total-only pass',s.tp],['Lost to sectionals',s.hid.length],['Average score (marks)',r1(s.avg*t.max/100)],['Average score (%)',r1(s.avg)]],[30,40]);
+  add('Students',[['Member ID','Name','Email','Batch',...t.secs.map(c=>`${c.n} (/${c.max})`),`Total (/${t.max})`,'Score %','Result','Below cut-off in'],
+   ...[...t.st].sort((a,b)=>R(b)-R(a)||b.tot-a.tot||a.name.localeCompare(b.name)).map(x=>[x.id,x.name,x.em,x.batch,...t.secs.map(c=>x.att?x.sc[c.n]:''),x.att?x.tot:'',x.att?r1(x.pct):'',lab(x)[1],x.att?x.f.join(', '):''])],[14,24,28,18,...t.secs.map(()=>16),12,10,20,30]);
+  add('Sections',[['Section','Max marks','Minimum (%)','Minimum (marks)','Average score (%)','Clearing the minimum (%)'],...t.secs.map((c,i)=>[c.n,c.max,cut(c.n),Math.ceil(cut(c.n)*c.max/100-1e-9),r1(s.sec[i].avg),r1(s.sec[i].pass)])],[24,12,14,16,18,24]);
+  add('Batches',[['Batch','Registered','Attempted','Qualified','Qualified %','Average score %'],...B.map(b=>{const a=s.a.filter(x=>x.batch===b);return[b,t.st.filter(x=>x.batch===b).length,a.length,a.filter(x=>x.q).length,r1(pc(a.filter(x=>x.q).length,a.length)),r1(avg(a.map(x=>x.pct)))]})],[22,12,12,12,12,16]);
+  XLSX.writeFile(wb,(pre+'Performance_Report_'+t.name).replace(/\s+/g,'_').replace(/[^A-Za-z0-9_.-]/g,'')+'.xlsx')}
+ else{const T=S.tests,ST=T.map(stats),names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];
+  add('Summary',[['Test','Date','Total marks','Registered','Attempted','Qualified','Qualified %','Average score %'],...T.map((t,i)=>[t.name,t.date,t.max,ST[i].enr,ST[i].a.length,ST[i].q.length,r1(ST[i].qr),r1(ST[i].avg)])],[16,12,12,12,12,12,12,16]);
+  add('Students',[['Member ID','Name','Batch',...T.map(t=>`${t.name} (/${t.max})`),'Change (pts)','Trend'],...[...(S.P||[])].sort((a,b)=>b.d-a.d).map(m=>[m.id,m.name,m.batch,...T.map((t,i)=>{const r=m.r.find(r=>r.i===i);return r?r.s.tot:''}),r1(m.d),m.tr])],[14,24,18,...T.map(()=>14),14,12]);
+  add('Sections',[['Section',...T.map(t=>t.name+' average %'),...T.map(t=>t.name+' clearing %')],...names.map(n=>{const c=ST.map(s=>s.sec.find(x=>x.n===n));return[n,...c.map(x=>x?r1(x.avg):''),...c.map(x=>x?r1(x.pass):'')]})],[24,...T.flatMap(()=>[18,18])]);
+  const B=[...new Set(T.flatMap(t=>t.st.map(x=>x.batch)))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  add('Batches',[['Batch',...T.map(t=>t.name+' qualified %')],...B.map(b=>[b,...T.map(t=>{const a=t.st.filter(x=>x.batch===b&&x.att);return a.length?r1(pc(a.filter(x=>x.q).length,a.length)):''})])],[22,...T.map(()=>20)]);
+  XLSX.writeFile(wb,(pre+'Growth_Report_'+T.length+'_Tests').replace(/\s+/g,'_').replace(/[^A-Za-z0-9_.-]/g,'')+'.xlsx')}}
 function buildPdf(na){
  const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true}),PW=297,PH=210,M=12,CW=PW-2*M,TOP=20,BOT=PH-14;
  const NAVY=[28,31,38],MUT=[94,100,112],INK=[28,31,38],KC={ok:[46,125,91],bad:[179,38,30],wn:[183,121,31],pr:[28,31,38]};
@@ -299,7 +345,7 @@ function buildPdf(na){
   doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text(na?'':S.mode==='single'?'Single Test Report':'Growth and Trend Report',PW-M,6.5,{align:'right'});
   doc.setDrawColor(214,210,200);doc.setLineWidth(.2);doc.line(M,PH-10,PW-M,PH-10);txt(gen,M,PH-5.5,8,'normal',MUT);doc.text('Page '+i+' of '+n,PW-M,PH-5.5,{align:'right'})}
  return doc}
-$('#pdf').onclick=()=>pdf();$('#pdfB').onclick=()=>pdf($('#pdfb').value);$('#pdfN').onclick=()=>pdf('',true);
+$('#pdf').onclick=()=>pdf();$('#xls').onclick=()=>{try{xls()}catch(e){console.error(e);showMsg('Could not create the Excel file: '+((e&&e.message)||e))}};$('#pdfB').onclick=()=>pdf($('#pdfb').value);$('#pdfN').onclick=()=>pdf('',true);
 document.addEventListener('keydown',e=>{if(e.target.id==='ttl'&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
 document.addEventListener('paste',e=>{if(e.target.id==='ttl'){e.preventDefault();document.execCommand('insertText',false,(e.clipboardData.getData('text/plain')||'').replace(/\s+/g,' '))}});
 document.addEventListener('focusout',e=>{if(e.target.id==='ttl'&&!e.target.textContent.trim()){S.title='';render()}});
