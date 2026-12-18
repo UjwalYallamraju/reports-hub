@@ -77,6 +77,7 @@ label.f input,label.f select{background:var(--bg);border:1px solid var(--line);b
 #grpSel{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;min-width:200px;max-width:100%}
 .grp{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:20px 0 6px;padding:6px 10px;background:var(--soft);border-left:3px solid var(--ink);border-radius:0}
 .grp:first-child,.cathead+.grp{margin-top:0}
+.more-rows{margin:10px 0 4px}
 .grp b{font:700 15px "Bricolage Grotesque",sans-serif}
 .grp span{color:var(--muted);font-size:13px}
 .secbox{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
@@ -133,6 +134,7 @@ svg .cnt{fill:var(--ink);font-weight:600}
 }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../shared/sheet-reader.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
@@ -260,8 +262,8 @@ function keepIds(ws){if(!ws||!ws['!ref'])return;const U=XLSX.utils,R=U.decode_ra
   for(let rr=r+1;rr<=R.e.r;rr++)cols.forEach(c=>{const x=ws[U.encode_cell({r:rr,c})];if(!x||x.t!=='n')return;
    const w=x.w!=null?String(x.w).trim():'',t=/^\d+$/.test(w)?w:Number.isInteger(x.v)?String(x.v):(w||String(x.v));x.t='s';x.v=t;x.w=t});
   return}}
-function parseSheet(buf){
-  const wb = XLSX.read(buf, {type:'array'});
+async function parseSheet(buf){
+  const wb = await CTReadBook(buf, {type:'array'});
   const ws = wb.Sheets[wb.SheetNames[0]];
   keepIds(ws);
   const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
@@ -577,8 +579,16 @@ function byGroup(list){
   list.forEach(c => { const g = c.group || '-'; if (!m.has(g)) m.set(g, []); m.get(g).push(c); });
   return [...m.entries()].sort((x,y) => x[0].localeCompare(y[0], undefined, {numeric:true}));
 }
+// Long lists show their first ROW_CAP rows with a button for the rest: drawing tens of thousands
+// of rows at once froze the page. The PDFs and the Excel file are built from the data, not the page.
+const ROW_CAP = 50, showAll = new Set();
 function groupedHtml(list, head, row){
-  return byGroup(list).map(([g,items]) => `${g===null?'':`<div class="grp"><b>${esc(grpLabel(g))}</b><span>${items.length} candidate${items.length===1?'':'s'}</span></div>`}<table><thead><tr>${head}</tr></thead><tbody>${items.map(row).join('')}</tbody></table>`).join('');
+  return byGroup(list).map(([g,items]) => {
+    const key = [head.length, g, items.length, items[0] && (items[0].name || items[0].id)].join('|');
+    const shown = showAll.has(key) || items.length <= ROW_CAP + 10 ? items : items.slice(0, ROW_CAP);
+    const more = shown.length < items.length ? `<button type="button" class="btn ghost more-rows" data-all="${esc(key)}">Show all ${items.length} candidates (${items.length - shown.length} more)</button>` : '';
+    return `${g===null?'':`<div class="grp"><b>${esc(grpLabel(g))}</b><span>${items.length} candidate${items.length===1?'':'s'}</span></div>`}<table><thead><tr>${head}</tr></thead><tbody>${shown.map(row).join('')}</tbody></table>${more}`;
+  }).join('');
 }
 function secCutHtml(a){
   if (!a.sc) return '';
@@ -924,7 +934,8 @@ async function loadFile(f){
   if (!f) return;
   try {
     if (typeof XLSX === 'undefined') throw new Error('The spreadsheet library did not load. Check your connection and reload.');
-    const data = parseSheet(await f.arrayBuffer());
+    const data = await parseSheet(await f.arrayBuffer());
+    showAll.clear();
     state.data = data; state.fileName = f.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim();
     data.cutoffUsed = data.cutoff; data.adv = Math.round(data.totalMax*0.75); data.avgMin = Math.round(data.totalMax*0.3);
     const defPct = pctOf(data.cutoff, data.totalMax);
@@ -972,6 +983,7 @@ function setMarks(){
   d.cutoffUsed = cut; d.adv = adv; d.avgMin = avg; render();
 }
 ['mCut','mAdv','mAvg'].forEach(id => $(id).addEventListener('input', setMarks));
+$('report').addEventListener('click', e => { const m = e.target.closest('[data-all]'); if (m) { showAll.add(m.dataset.all); render(); return; } });
 $('report').addEventListener('click', e => { const b = e.target.closest('[data-sec]'); if (!b) return; state.secSel = +b.dataset.sec; render(); const nb = document.querySelector('[data-sec="'+state.secSel+'"]'); if (nb) nb.focus(); });
 function buildSecInputs(){
   const d = state.data;
@@ -1033,7 +1045,7 @@ $('cmpPick').addEventListener('click', () => $('cmpFile').click());
 $('cmpFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !state.data) return;
   try {
-    const data = parseSheet(await f.arrayBuffer());
+    const data = await parseSheet(await f.arrayBuffer());
     state.prev = { data, ix:prevIndex(data), name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' ').trim(), thr:Math.max(1, parseFloat($('cmpThr').value) || 5) };
     render();
     const c = state.a.cmp; let note = `Previous file: ${f.name}. ${c.matched} candidates matched.`;

@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { flushSync } from "react-dom";
 import * as XLSX from "xlsx";
 import { buildCoursePdf } from "./pdfReport.js";
 import {
@@ -131,9 +132,33 @@ function keepIds(ws) {if(!ws||!ws['!ref'])return;const U=XLSX.utils,R=U.decode_r
    const w=x.w!=null?String(x.w).trim():'',t=/^\d+$/.test(w)?w:Number.isInteger(x.v)?String(x.v):(w||String(x.v));x.t='s';x.v=t;x.w=t});
   return}}
 
+// XLSX.read in a Web Worker, so a large file does not freeze the page. Falls back to reading on the
+// page (same result, same error messages) if a worker can't be started or can't read the file.
+function readBook(buf, opts) {
+  const here = () => XLSX.read(buf, opts);
+  if (typeof Worker === "undefined") return Promise.resolve().then(here);
+  return new Promise((resolve, reject) => {
+    let w, settled = false;
+    const fallback = () => {
+      if (settled) return;
+      settled = true;
+      try { w && w.terminate(); } catch (e) { /* already gone */ }
+      try { resolve(here()); } catch (e) { reject(e); }
+    };
+    try { w = new Worker(new URL("./sheetWorker.js", import.meta.url), { type: "module" }); } catch (e) { fallback(); return; }
+    w.onmessage = (e) => {
+      if (settled) return;
+      if (!e.data || e.data.err || !e.data.wb) { fallback(); return; }
+      settled = true; w.terminate(); resolve(e.data.wb);
+    };
+    w.onerror = (e) => { if (e && e.preventDefault) e.preventDefault(); fallback(); };
+    w.postMessage({ buf: buf.slice(0), opts });
+  });
+}
+
 async function readWorkbookRows(file) {
   const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array", cellNF: true });
+  const wb = await readBook(buf, { type: "array", cellNF: true });
   const ws = wb.Sheets[wb.SheetNames[0]];
   // A cell that shows "85%" in Excel can be stored as the number 0.85 with a
   // percentage format. Read it as 85 so it matches text cells like "85.00".
@@ -520,6 +545,19 @@ export default function CourseInsightsApp() {
   const [dragOver, setDragOver] = useState(false);
   const [passwordDragOver, setPasswordDragOver] = useState(false);
   const [expandedSections, setExpandedSections] = useState({});
+  // Long student tables show their first ROW_CAP rows on screen with a button for the rest:
+  // drawing tens of thousands of rows at once froze the page. The HTML download sets
+  // exportAll for a moment so it always contains every row; the PDF is built from data.
+  const ROW_CAP = 50;
+  const [showAll, setShowAll] = useState({});
+  const [exportAll, setExportAll] = useState(false);
+  const capRows = (key, list) => (exportAll || showAll[key] || list.length <= ROW_CAP + 10 ? list : list.slice(0, ROW_CAP));
+  const MoreRows = ({ k, shown, total }) => (shown < total ? (
+    <button type="button" className="cip-btn no-print" onClick={() => setShowAll((p) => ({ ...p, [k]: true }))}
+      style={{ marginTop: 8, background: "transparent", color: "var(--cip-action)", border: "1px solid var(--cip-action)", borderRadius: 4, padding: "6px 12px", fontSize: 12.5, fontWeight: 600 }}>
+      Show all {total} students ({total - shown} more)
+    </button>
+  ) : null);
   const inputRef = useRef(null);
   const passwordInputRef = useRef(null);
   const logoInputRef = useRef(null);
@@ -610,7 +648,7 @@ export default function CourseInsightsApp() {
 
   const removeCourseFile = (name) => setCourseFiles((p) => p.filter((f) => f.fileName !== name));
   const removePasswordFile = (name) => setPasswordFiles((p) => p.filter((f) => f.fileName !== name));
-  const clearAll = () => { setCourseFiles([]); setPasswordFiles([]); setFileErrors([]); };
+  const clearAll = () => { setCourseFiles([]); setPasswordFiles([]); setFileErrors([]); setShowAll({}); };
 
   // ---------- aggregation ----------
   const insights = useMemo(() => {
@@ -895,7 +933,9 @@ export default function CourseInsightsApp() {
   // person can open in a normal browser tab, where "Print / Save as PDF" always works.
   const downloadReport = () => {
     if (!reportRef.current) return;
+    flushSync(() => setExportAll(true));   // every student row, not just the first ROW_CAP
     const clone = reportRef.current.cloneNode(true);
+    setExportAll(false);
     if (!includeStudentData) {
       clone.querySelectorAll('[data-student-data="true"]').forEach((el) => el.remove());
     }
@@ -1809,7 +1849,7 @@ export default function CourseInsightsApp() {
                               </tr>
                             </thead>
                             <tbody>
-                              {bySection[secLabel].map((s, i) => (
+                              {capRows(`${cat.key}|${secLabel}`, bySection[secLabel]).map((s, i) => (
                                 <tr key={i}>
                                   <td style={{ fontSize: 12, color: SLATE }}>{i + 1}</td>
                                   <td style={{ fontSize: 12, color: SLATE }}>{s.id}</td>
@@ -1823,6 +1863,7 @@ export default function CourseInsightsApp() {
                               ))}
                             </tbody>
                           </table>
+                          <MoreRows k={`${cat.key}|${secLabel}`} shown={capRows(`${cat.key}|${secLabel}`, bySection[secLabel]).length} total={bySection[secLabel].length} />
                         </div>
                       ));
                     })()
@@ -1861,12 +1902,13 @@ export default function CourseInsightsApp() {
                     <table className="cip-table">
                       <thead><tr><th style={{ width: "8%" }}>S.No</th><th>Name</th><th>Email</th><th>Account Created</th></tr></thead>
                       <tbody>
-                        {g.entries.map((e, i) => (
+                        {capRows(`pw|${label}`, g.entries).map((e, i) => (
                           <tr key={i}><td style={{ fontSize: 12, color: SLATE }}>{i + 1}</td><td>{e.name}</td><td>{e.email}</td><td>{e.createdTime}</td></tr>
                         ))}
                       </tbody>
                     </table>
                   )}
+                  {expandedSections[label] === false ? null : <MoreRows k={`pw|${label}`} shown={capRows(`pw|${label}`, g.entries).length} total={g.entries.length} />}
                 </div>
               ))}
             </>

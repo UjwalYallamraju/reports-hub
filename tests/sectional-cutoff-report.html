@@ -6,6 +6,7 @@
 <link rel="apple-touch-icon" href="../shared/brand/apple-touch-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="../shared/sheet-reader.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
@@ -42,6 +43,7 @@ h1{font-size:21px;margin:0 0 2px}#ttl{outline:none;border-bottom:1px dashed tran
 .dz:hover{border-color:var(--pri);background:#F1EEE7}.dz input{display:none}.dz b{color:var(--ink);display:block;font-size:15px}
 .fmt{margin-top:10px;font-size:12.5px;color:var(--mut)}.fmt summary{cursor:pointer;color:var(--ink);font-weight:600}.fmt ul{margin:6px 0 0;padding-left:18px}
 .msg,.cut-err{color:var(--bad);font-weight:600;font-size:13.5px;margin-top:10px}.msg:empty,.cut-err:empty{display:none}#cfg input[aria-invalid=true]{border-color:var(--bad)}.ovh{font-size:11.5px;color:var(--mut)}
+.more{margin:8px 0 4px;background:transparent;color:var(--pri);border:1px solid var(--pri);border-radius:6px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .chip{display:inline-block;background:var(--okbg);color:var(--ok);border-radius:5px;padding:2px 10px;margin:8px 6px 0 0;font-size:12px;font-weight:600}
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -78,12 +80,17 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 <section class="card" id="cfg" hidden></section>
 <div id="out"></div></main>
 <script>
-const ORG_KEY='ctr.cutoff.org',S={ovSet:false,title:'',co:(()=>{try{return localStorage.getItem(ORG_KEY)||''}catch(e){return ''}})(),scope:'',mode:'single',tests:[],cut:{},ov:40,sel:0,q:'',bf:'',rf:'',tf:'',sk:'tot',sd:-1,md:-1,open:new Set(),P:[]};
+const ORG_KEY='ctr.cutoff.org',S={ovSet:false,title:'',co:(()=>{try{return localStorage.getItem(ORG_KEY)||''}catch(e){return ''}})(),scope:'',mode:'single',tests:[],cut:{},ov:40,sel:0,q:'',bf:'',rf:'',tf:'',sk:'tot',sd:-1,md:-1,open:new Set(),P:[],all:new Set(),full:false};
 const $=s=>document.querySelector(s),pc=(a,b)=>b?a/b*100:0,f1=x=>(Math.round(x*10)/10).toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,last=a=>a[a.length-1];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),cut=n=>S.cut[n]??40;
 const PAL=['#2F5D8A','#2E7D5B','#B7791F','#4F7C82','#B3261E','#8A8F98'],pct={min:0,max:100,ticks:{callback:v=>v+'%'}};
 let CH=[];
+const NAT=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+// Long student tables show their first CAP rows on screen, with a button for the rest; drawing
+// tens of thousands of rows at once froze the page. PDFs set S.full and always get every row.
+const CAP=50,cap=(key,a)=>S.full||S.all.has(key)||a.length<=CAP+10?a:a.slice(0,CAP);
+const moreBtn=(key,shown,total)=>shown<total?`<button class="more" data-all="${esc(key)}">Show all ${total} students (${total-shown} more)</button>`:'';
 const showMsg=t=>{const m=$('#msg');m.textContent=t||'';if(t)m.scrollIntoView({block:'center',behavior:'smooth'})};
 // whole marks without decimals, otherwise one decimal
 const fm=x=>Math.abs(x-Math.round(x))<1e-9?String(Math.round(x)):f1(x);
@@ -114,7 +121,7 @@ function keepIds(ws){if(!ws||!ws['!ref'])return;const U=XLSX.utils,R=U.decode_ra
   return}}
 async function load(files){const T=[],E=[];
  for(const f of files){try{
-  const wb=XLSX.read(await f.arrayBuffer());keepIds(wb.Sheets[wb.SheetNames[0]]);const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
+  const wb=await CTReadBook(await f.arrayBuffer(),{type:'array'});keepIds(wb.Sheets[wb.SheetNames[0]]);const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
   if(!rows.length)continue;
   const H=Object.keys(rows[0]),col=re=>H.find(h=>re.test(String(h).trim()));
   const cE=col(/^e-?mail(\s*id)?$/i),cId=col(/^(member\s*id|student\s*id|roll\s*(no|number)|reg(istration)?\s*(no|number)|user\s*id|id)\.?$/i),cN=col(/^(name|student\s*name|full\s*name|candidate\s*name)$/i),cG=col(/^(groups?|batch(es)?|class|branch)$/i),cS=col(/^(status|test\s*status|attempt\s*status)$/i);
@@ -132,7 +139,7 @@ async function load(files){const T=[],E=[];
  showMsg(E.join(' '));
  return T.sort((a,b)=>a.o-b.o)}
 async function onFiles(fl){fl=[...fl];if(S.mode==='single')fl=fl.slice(0,1);const T=await load(fl);if(!T.length)return;
- S.tests=T;S.sel=T.length-1;S.open.clear();
+ S.tests=T;S.sel=T.length-1;S.open.clear();S.all.clear();
  const names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];names.forEach(n=>S.cut[n]??=40);if(!S.ovSet)S.ov=Math.round(last(T).max*.4);buildCfg(names);
  $('#files').innerHTML=T.map(t=>`<span class="chip">${esc(t.name)} ${t.date} - ${t.st.length} students${t.dup?`, ${t.dup} repeated row${t.dup>1?'s':''} merged`:''}</span>`).join('');render()}
 function buildCfg(names){const c=$('#cfg');c.hidden=false;
@@ -194,15 +201,15 @@ function hist(v,max,cut){const size=max/10,P=Math.min(Math.max(cut,0),max),e=[];
  const b=[];for(let i=0;i<e.length-1;i++){const lt=i===e.length-2,lo=e[i],hi=lt?max:e[i+1];if(hi-lo<1e-9&&!lt)continue;b.push({lo,hi,last:lt,n:0,pass:lo>=P-1e-9,label:lt&&hi-lo<1e-9?fm(lo):fm(lo)+'-'+fm(hi)})}
  v.forEach(s=>{let k=b.findIndex(r=>s>=r.lo-1e-9&&(s<r.hi-1e-9||r.last));if(k<0)k=s<0?0:b.length-1;b[k].n++});return b}
 function tblS(){const t=S.tests[S.sel],k=S.sk,sc=t.secs,v=x=>k==='name'?x.name.toLowerCase():k==='batch'?x.batch:k==='id'?x.id:k==='tot'?x.tot:k==='res'?R(x):x.sc[k],q=S.q.toLowerCase();
- const cmp=(a,b)=>{const x=v(a),y=v(b);return typeof x==='string'?x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'}):x-y};
+ const cmp=(a,b)=>{const x=v(a),y=v(b);return typeof x==='string'?NAT.compare(x,y):x-y};
  const rows=t.st.filter(x=>(!q||x.name.toLowerCase().includes(q)||x.id.toLowerCase().includes(q))&&(!S.bf||x.batch===S.bf)&&(!S.rf||lab(x)[1]===S.rf)).sort((a,b)=>cmp(a,b)*S.sd);
  const hd=ty=>`<tr><th>#</th><th data-k="id">Member ID</th><th data-k="name">Name</th><th data-k="batch">Batch</th>${ty<2?sc.map(c=>`<th class="c" data-k="${esc(c.n)}">${esc(c.n)}<br><small>/${c.max}, min ${Math.ceil(cut(c.n)*c.max/100-1e-9)}</small></th>`).join('')+`<th class="c" data-k="tot">Total<br><small>/${t.max}</small></th><th data-k="res">Result</th>`+(ty===1?'<th>Below cutoff in</th>':''):''}</tr>`;
  const rw=(x,i,ty)=>{const l=lab(x);return`<tr><td>${i+1}</td><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.batch)}</td>${ty<2?sc.map(c=>`<td class="c ${pc(x.sc[c.n],c.max)<cut(c.n)?'lo':''}">${x.sc[c.n]}</td>`).join('')+`<td class="c"><b>${x.tot}</b></td><td><span class="b ${l[0]}">${l[1]}</span></td>`+(ty===1?`<td class="m">${esc(x.f.join(', '))}</td>`:''):''}</tr>`};
  const G=[['Qualified students','ok',rows.filter(x=>x.q),0],['Not qualified students','bad',rows.filter(x=>x.att&&!x.q),1],['Not attempted students','na',rows.filter(x=>!x.att),2]];
  const mn=c=>Math.ceil(cut(c.n)*c.max/100-1e-9);
  $('#sb').innerHTML=sc.flatMap(c=>{const R0=rows.filter(x=>x.att&&x.f.includes(c.n)).sort((a,b)=>a.sc[c.n]-b.sc[c.n]);
-  return[...new Set(R0.map(x=>x.batch))].sort().map(b=>{const r=R0.filter(x=>x.batch===b);return`<div class="grp"><h3>Below cutoff in ${esc(c.n)} <span class="bt">${esc(b)}</span> <span class="b bad">${r.length}</span> <small>of ${R0.length} below minimum ${mn(c)}/${c.max} (${cut(c.n)}%)</small></h3><div class="tw"><table><tr><th>#</th><th>Member ID</th><th>Name</th><th>Batch</th><th class="c">Score /${c.max}</th><th class="c">Short by</th><th class="c">Total /${t.max}</th><th>Result</th></tr>${r.map((x,i)=>{const l=lab(x);return`<tr><td>${i+1}</td><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.batch)}</td><td class="c lo">${x.sc[c.n]}</td><td class="c bd">${mn(c)-x.sc[c.n]}</td><td class="c">${x.tot}</td><td><span class="b ${l[0]}">${l[1]}</span></td></tr>`}).join('')}</table></div></div>`})}).join('')||'<p class="m" style="margin-top:12px">No student is below a sectional cutoff.</p>';
- $('#tb').innerHTML=G.filter(g=>g[2].length).flatMap(([ti,cl,a,ty])=>[...new Set(a.map(x=>x.batch))].sort().map(b=>{const r=a.filter(x=>x.batch===b);return`<div class="grp"><h3>${ti} <span class="bt">${esc(b)}</span> <span class="b ${cl}">${r.length}</span> <small>of ${a.length} ${['qualified','not qualified','not attempted'][ty]}</small></h3><div class="tw"><table>${hd(ty)}${r.map((x,i)=>rw(x,i,ty)).join('')}</table></div></div>`})).join('')||'<p class="m">No students match the filters.</p>'}
+  return[...new Set(R0.map(x=>x.batch))].sort().map(b=>{const rAll=R0.filter(x=>x.batch===b),key='sb|'+c.n+'|'+b,r=cap(key,rAll);return`<div class="grp"><h3>Below cutoff in ${esc(c.n)} <span class="bt">${esc(b)}</span> <span class="b bad">${rAll.length}</span> <small>of ${R0.length} below minimum ${mn(c)}/${c.max} (${cut(c.n)}%)</small></h3><div class="tw"><table><tr><th>#</th><th>Member ID</th><th>Name</th><th>Batch</th><th class="c">Score /${c.max}</th><th class="c">Short by</th><th class="c">Total /${t.max}</th><th>Result</th></tr>${r.map((x,i)=>{const l=lab(x);return`<tr><td>${i+1}</td><td>${esc(x.id)}</td><td>${esc(x.name)}</td><td>${esc(x.batch)}</td><td class="c lo">${x.sc[c.n]}</td><td class="c bd">${mn(c)-x.sc[c.n]}</td><td class="c">${x.tot}</td><td><span class="b ${l[0]}">${l[1]}</span></td></tr>`}).join('')}</table></div>${moreBtn(key,r.length,rAll.length)}</div>`})}).join('')||'<p class="m" style="margin-top:12px">No student is below a sectional cutoff.</p>';
+ $('#tb').innerHTML=G.filter(g=>g[2].length).flatMap(([ti,cl,a,ty])=>[...new Set(a.map(x=>x.batch))].sort().map(b=>{const rAll=a.filter(x=>x.batch===b),key='g|'+ty+'|'+b,r=cap(key,rAll);return`<div class="grp"><h3>${ti} <span class="bt">${esc(b)}</span> <span class="b ${cl}">${rAll.length}</span> <small>of ${a.length} ${['qualified','not qualified','not attempted'][ty]}</small></h3><div class="tw"><table>${hd(ty)}${r.map((x,i)=>rw(x,i,ty)).join('')}</table></div>${moreBtn(key,r.length,rAll.length)}</div>`})).join('')||'<p class="m">No students match the filters.</p>'}
 
 function multi(){const T=S.tests,N=T.length;
  if(N<2){$('#out').innerHTML=hdr('Growth view')+`<div class="card empty"><h2>Select at least two test files</h2>Use Ctrl/Shift-click in the file picker to choose every test sheet at once, for example Test 01 to Test 04.</div>`;return}
@@ -230,7 +237,7 @@ function multi(){const T=S.tests,N=T.length;
 function tblM(){const T=S.tests,names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];
  const rows=S.P.filter(m=>(!S.q||m.name.toLowerCase().includes(S.q.toLowerCase())||m.id.toLowerCase().includes(S.q.toLowerCase()))&&(!S.bf||m.batch===S.bf)&&(!S.tf||m.tr===S.tf)).sort((a,b)=>(b.d-a.d)*-S.md);
  const det=m=>`<table class="in"><tr><th>Section</th>${T.map(t=>`<th class="c">${esc(t.name)}</th>`).join('')}<th class="c">Change (pts)</th></tr>${names.map(n=>{const p=T.map((t,i)=>{const r=m.r.find(r=>r.i===i),c=t.secs.find(c=>c.n===n);return r&&c?{v:r.s.sc[n],p:pc(r.s.sc[n],c.max),m:c.max}:null}),v=p.filter(Boolean);return`<tr><td>${esc(n)}</td>${p.map(x=>x?`<td class="c ${x.p<cut(n)?'lo':''}">${x.v}/${x.m}</td>`:'<td class="c">-</td>').join('')}<td class="c">${v.length>1?dl(last(v).p-v[0].p):'-'}</td></tr>`}).join('')}</table>`;
- const bt=[...new Set(rows.map(m=>m.batch))].sort();$('#tb').innerHTML=bt.map(b=>{const rs=rows.filter(m=>m.batch===b);return`<div class="grp"><h3>${esc(b)} <span class="b na">${rs.length} students</span></h3><div class="tw"><table><tr><th>Member ID</th><th>Name</th><th>Batch</th>${T.map(t=>`<th class="c">${esc(t.name)}<br><small>/${t.max}</small></th>`).join('')}<th class="c" data-k="d">Change (pts) ${S.md<0?'▼':'▲'}</th><th>Trend</th></tr>${rs.map(m=>`<tr class="dr" data-k="${esc(m.k)}"><td>${esc(m.id)}</td><td>${esc(m.name)}</td><td>${esc(m.batch)}</td>${T.map((t,i)=>{const r=m.r.find(r=>r.i===i);return`<td class="c ${r?(r.s.q?'gd':'bd'):''}">${r?r.s.tot:'-'}</td>`}).join('')}<td class="c">${dl(m.d)}</td><td><span class="b ${m.tr==='Improving'?'ok':m.tr==='Declining'?'bad':'na'}">${m.tr}</span></td></tr>${S.open.has(m.k)?`<tr class="dt"><td colspan="${T.length+5}">${det(m)}</td></tr>`:''}`).join('')}</table></div></div>`}).join('')||'<p class="m">No students match the filters.</p>'}
+ const bt=[...new Set(rows.map(m=>m.batch))].sort();$('#tb').innerHTML=bt.map(b=>{const rsAll=rows.filter(m=>m.batch===b),key='m|'+b,rs=cap(key,rsAll);return`<div class="grp"><h3>${esc(b)} <span class="b na">${rsAll.length} students</span></h3><div class="tw"><table><tr><th>Member ID</th><th>Name</th><th>Batch</th>${T.map(t=>`<th class="c">${esc(t.name)}<br><small>/${t.max}</small></th>`).join('')}<th class="c" data-k="d">Change (pts) ${S.md<0?'▼':'▲'}</th><th>Trend</th></tr>${rs.map(m=>`<tr class="dr" data-k="${esc(m.k)}"><td>${esc(m.id)}</td><td>${esc(m.name)}</td><td>${esc(m.batch)}</td>${T.map((t,i)=>{const r=m.r.find(r=>r.i===i);return`<td class="c ${r?(r.s.q?'gd':'bd'):''}">${r?r.s.tot:'-'}</td>`}).join('')}<td class="c">${dl(m.d)}</td><td><span class="b ${m.tr==='Improving'?'ok':m.tr==='Declining'?'bad':'na'}">${m.tr}</span></td></tr>${S.open.has(m.k)?`<tr class="dt"><td colspan="${T.length+5}">${det(m)}</td></tr>`:''}`).join('')}</table></div>${moreBtn(key,rs.length,rsAll.length)}</div>`}).join('')||'<p class="m">No students match the filters.</p>'}
 const tbl=()=>{S.mode==='single'?tblS():tblM();titleize()};
 const SMALL=new Set(['a','an','the','and','or','but','of','in','to','vs','for','on','at','by','per','as','from','with','pts']);
 const tc=s=>{let f=true;return s.replace(/[A-Za-z][A-Za-z']*/g,(w,i)=>{const pre=s.slice(0,i).trim().slice(-1),st=f||pre===':';f=false;if(/[A-Z]/.test(w.slice(1)))return w;const l=w.toLowerCase();return !st&&SMALL.has(l)&&s[i-1]!=='-'&&i+w.length<s.trimEnd().length?l:w[0].toUpperCase()+w.slice(1)})};
@@ -243,7 +250,8 @@ document.addEventListener('input',e=>{const t=e.target,id=t.id;
  if(id==='ttl'){S.title=t.textContent.trim()}else if(id==='co'){S.co=t.value;try{const v=t.value.trim();v?localStorage.setItem(ORG_KEY,v):localStorage.removeItem(ORG_KEY)}catch(e){}if(!S.title){const h=$('#ttl');if(h)h.textContent=defTitle()}}else if(id==='ov'){S.ovSet=true;readCfg()}else if(id==='gl'){const g=t.value.trim();if(g===''){t.removeAttribute('aria-invalid');return}if(isNaN(+g)||+g<0||+g>100){t.setAttribute('aria-invalid','true');$('#cutErr').textContent='"Set all sections to" must be a percentage from 0 to 100.';return}t.removeAttribute('aria-invalid');document.querySelectorAll('.cs').forEach(i=>i.value=g);readCfg()}
  else if(t.classList.contains('cs')){readCfg()}
  else if(id==='sel'){S.sel=+t.value;ovHint();render()}else if(id==='q'||id==='bf'||id==='rf'||id==='tf'){S[id]=t.value;tbl()}});
-document.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
+document.addEventListener('click',e=>{const ab=e.target.closest('[data-all]');if(ab){S.all.add(ab.dataset.all);tbl();return}
+ const mb=e.target.closest('[data-m]');
  if(mb){S.mode=mb.dataset.m;document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b===mb));setMode();render();return}
  const th=e.target.closest('th[data-k]');if(th){const k=th.dataset.k;if(S.mode==='single'){S.sd=S.sk===k?-S.sd:(k==='name'||k==='batch'?1:-1);S.sk=k}else S.md=-S.md;tbl();return}
  const r=e.target.closest('tr.dr');if(r){const k=r.dataset.k;S.open.has(k)?S.open.delete(k):S.open.add(k);tbl()}});
@@ -254,14 +262,14 @@ const slug=s=>String(s||'').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'')
 async function pdf(scope,na){
  const btn=na?$('#pdfN'):scope?$('#pdfB'):$('#pdf'),t0=btn.textContent,sv={t:S.tests,bf:S.bf};
  const root=document.documentElement,prev=root.getAttribute('data-theme'),out=$('#out');
- $('#pdf').disabled=$('#pdfB').disabled=$('#pdfN').disabled=true;btn.textContent='Preparing PDF...';if(scope){S.scope=scope;S.bf='';S.tests=S.tests.map(t=>({...t,st:t.st.filter(x=>x.batch===scope)}))}root.setAttribute('data-theme','light');Chart.defaults.devicePixelRatio=2;out.style.width='1204px';
+ $('#pdf').disabled=$('#pdfB').disabled=$('#pdfN').disabled=true;btn.textContent='Preparing PDF...';if(scope){S.scope=scope;S.bf='';S.tests=S.tests.map(t=>({...t,st:t.st.filter(x=>x.batch===scope)}))}root.setAttribute('data-theme','light');Chart.defaults.devicePixelRatio=2;out.style.width='1204px';S.full=true;
  try{
   render();await new Promise(r=>setTimeout(r,300));
   const doc=buildPdf(na),nm=na?'Not_Attempted_Students_'+S.tests[S.sel].name:S.mode==='single'?'Performance_Report_'+S.tests[S.sel].name:'Growth_Report_'+S.tests.length+'_Tests';
   const pre=S.title&&!na?slug(S.title)+'_':S.co.trim()?slug(S.co)+'_':'';
   doc.save((pre+nm+(scope?'_'+scope:'')).replace(/\s+/g,'_').replace(/[^A-Za-z0-9_.-]/g,'')+'.pdf');
  }catch(e){console.error(e);showMsg('Could not create the PDF: '+((e&&(e.message||e.code))||e))}
- finally{out.style.width='';Chart.defaults.devicePixelRatio=window.devicePixelRatio||1;prev==null?root.removeAttribute('data-theme'):root.setAttribute('data-theme',prev);S.scope='';S.tests=sv.t;S.bf=sv.bf;render();$('#pdf').disabled=$('#pdfB').disabled=$('#pdfN').disabled=false;btn.textContent=t0}
+ finally{S.full=false;out.style.width='';Chart.defaults.devicePixelRatio=window.devicePixelRatio||1;prev==null?root.removeAttribute('data-theme'):root.setAttribute('data-theme',prev);S.scope='';S.tests=sv.t;S.bf=sv.bf;render();$('#pdf').disabled=$('#pdfB').disabled=$('#pdfN').disabled=false;btn.textContent=t0}
 }
 // Excel copy of the report: plain numbers so the sheets can be sorted and filtered.
 function xls(){const wb=XLSX.utils.book_new(),r1=x=>Math.round(x*10)/10,pre=S.title?slug(S.title)+'_':S.co.trim()?slug(S.co)+'_':'';

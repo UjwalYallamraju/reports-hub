@@ -51,7 +51,8 @@
   function findings(scope) {
     var root = typeof scope === 'string' ? $(scope) : scope || document.body;
     if (!root) return [];
-    var heads = $$('h1,h2,h3,h4,h5,strong,b,div,span', root).filter(function (h) { var t = txt(h); return t.length < 40 && /^key (insights|observations|findings)$/i.test(t); });
+    // textContent is checked first: it is cheap, while innerText on a block holding a long table forces a full layout
+    var heads = $$('h1,h2,h3,h4,h5,strong,b,div,span', root).filter(function (h) { var c = h.textContent || ''; if (c.length > 120 || !/key\s+(insights|observations|findings)/i.test(c)) return false; var t = txt(h); return t.length < 40 && /^key (insights|observations|findings)$/i.test(t); });
     for (var i = 0; i < heads.length; i++) {
       var p = heads[i];
       for (var up = 0; up < 4 && p; up++, p = p.parentElement) {
@@ -154,7 +155,7 @@
       var cs = $$('.cip-kpi-v').filter(function (v) { return v.offsetParent; }).map(function (v) { return cardsOf(v.parentElement); }).filter(Boolean);
       if (!cs.length) return null;
       var tot = find(cs, /total students/i), secs = find(cs, /sections/i), avg = find(cs, /avg/i), risk = find(cs, /^at risk/i), pw = find(cs, /password/i), cr = find(cs, /courses at risk/i);
-      var head = txt($('.cip-page')).slice(0, 300);
+      var head = txt($('.cip-page > div')).slice(0, 300);   // the report's header block only, not the whole report
       var cut = (head.match(/at-risk cutoff:\s*([^·\n]+?average)/i) || [])[1];
       return {
         kicker: 'Course progress · Insights report', title: 'Course progress report',
