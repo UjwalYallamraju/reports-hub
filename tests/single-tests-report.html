@@ -56,6 +56,11 @@ aside{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .file-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .linkbtn{background:none;border:0;color:var(--accent);cursor:pointer;padding:4px;font-size:13px;font-weight:600}
 .linkbtn:hover{text-decoration:underline}
+.wi-ctl{display:flex;align-items:center;gap:14px;margin:12px 0 10px}.wi-ctl input[type=range]{flex:1;min-width:0;accent-color:var(--accent);height:24px;cursor:pointer;border:0;padding:0;background:transparent;box-shadow:none}
+.wi-ctl input[type=range]:focus{box-shadow:none;border:0}.wi-ctl input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.wi-ctl output{font-weight:700;font-size:18px;min-width:4.5em;text-align:right;font-variant-numeric:tabular-nums}
+.wi-line{margin:0 0 12px;font-size:14.5px;line-height:1.55}.wi-up{color:var(--pass);font-weight:600}.wi-down{color:var(--fail);font-weight:600}
+#wi-use{margin-top:12px;width:auto}
 .near-cap .near-gap{display:inline-block;width:auto;padding:2px 8px;margin:0 2px;font-size:inherit}
 .start-over{display:block;margin-top:10px;padding:4px 0;color:var(--ink2);font-weight:500}
 .add-file{display:block;position:relative;font-size:13px;color:var(--accent);font-weight:600;cursor:pointer;margin-top:4px}
@@ -192,6 +197,7 @@ const state = {
   opts: {below: true, notAtt: true, scorecard: true},
   sort: {key: 'avg', dir: -1},
   ssort: {key: 'group', dir: 1},
+  whatIf: null,                                 // pass mark being tried in "Try a different pass mark" (null = the current one)
   nearGap: 3,                                   // "close to passing" = up to this many marks below the pass mark
   filter: {q: '', group: '', status: 'all', limit: 100},
   A: null
@@ -423,7 +429,7 @@ async function handleFiles(fileList) {
     const prev = state.files.att, sameTest = !!(prev && prev.key && prev.key === att.key);
     state.att = att.res.recs; state.files.att = {name: att.file.name, count: att.res.recs.length, key: att.key, dupes: att.res.dupes || 0};
     if (att.res.max) state.meta.max = att.res.max;
-    state.meta.pass = att.res.pass ?? Math.ceil(state.meta.max * 0.5);
+    state.meta.pass = att.res.pass ?? Math.ceil(state.meta.max * 0.5); state.whatIf = null;
     if (!sameTest) {
       const fm = metaFromFilename(att.file.name);
       state.meta.testName = fm.testName || ''; state.meta.batch = fm.batch || ''; state.meta.date = fm.date || '';
@@ -672,6 +678,36 @@ function nearHTML(A) {
     ${list.length ? `<div class="tablewrap"><table><thead><tr><th>S.No</th><th class="l">Member ID</th><th class="l">Name</th>${multi ? '<th class="l">Group</th>' : ''}<th>Score</th><th>Marks short</th></tr></thead><tbody>${body}</tbody></table></div>`
       : `<p class="hint">No student scored within ${marksWord(state.nearGap)} below the pass mark.</p>`}</div>`;
 }
+// "Try a different pass mark": how many attempted students would pass at another mark,
+// overall and per group, without changing the report until "Use ... as the pass mark" is pressed.
+function whatIfHTML(A) {
+  const {pass, max} = state.meta;
+  if (!state.att.length || !(max > 0)) return '';
+  const w = Math.min(max, Math.max(0, state.whatIf ?? pass));
+  const step = Number.isInteger(max) && state.att.every(a => Number.isInteger(a.score)) ? 1 : 0.5;
+  return `<div class="sec" id="whatif"><h2>Try a different pass mark</h2>
+    <p class="cap">Move the slider to see how many students would pass at another mark. Nothing in the report changes until you choose to use the new mark.</p>
+    <div class="wi-ctl"><input type="range" id="wi-range" min="0" max="${max}" step="${step}" value="${w}" aria-label="Pass mark to try" aria-describedby="wi-out"><output id="wi-val" for="wi-range">${num(w)}/${num(max)}</output></div>
+    <div id="wi-out" aria-live="polite">${whatIfOut(A, w)}</div></div>`;
+}
+function whatIfOut(A, w) {
+  const {pass, max} = state.meta, n = state.att.length;
+  const at = (list, m) => list.filter(a => a.score >= m).length;
+  const now = at(state.att, pass), then = at(state.att, w), d = then - now;
+  const who = k => `${k} ${k === 1 ? 'student' : 'students'}`;
+  let line = `At <b>${num(w)}</b> marks (${pct(w / max * 100)} of ${num(max)}), <b>${then}</b> of ${n} students would pass (${pct(then / n * 100)}).`;
+  if (w === pass) line += ' This is the current pass mark.';
+  else if (d === 0) line += ` That is the same number as at the current pass mark of ${num(pass)}.`;
+  else line += ` That is <span class="${d > 0 ? 'wi-up' : 'wi-down'}">${who(Math.abs(d))} ${d > 0 ? 'more' : 'fewer'}</span> than at the current pass mark of ${num(pass)} (${now} passing).`;
+  let table = '';
+  if (A.groups.length > 1 && w !== pass) {
+    const rows = A.groups.map(g => { const l = state.att.filter(a => a.group === g.key); return {g, n: l.length, a: at(l, pass), b: at(l, w)}; }).filter(r => r.n);
+    table = `<div class="tablewrap"><table><thead><tr><th class="l">Group</th><th>Attempted</th><th>Passing at ${num(pass)}</th><th>Passing at ${num(w)}</th><th>Change</th></tr></thead><tbody>${
+      rows.map(r => { const c = r.b - r.a; return `<tr><td class="l">${esc(r.g.label)}</td><td>${r.n}</td><td>${r.a} (${pct(r.a / r.n * 100)})</td><td>${r.b} (${pct(r.b / r.n * 100)})</td><td class="${c > 0 ? 'wi-up' : c < 0 ? 'wi-down' : ''}">${c > 0 ? '+' : ''}${c}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+  const use = w !== pass ? `<button class="btn alt" id="wi-use">Use ${num(w)} as the pass mark</button>` : '';
+  return `<p class="wi-line">${line}</p>${table}${use}`;
+}
 function topBottomHTML(A) {
   const tb = topBottom(state.att), max = state.meta.max;
   if (!tb) return '';
@@ -894,6 +930,7 @@ function renderMain() {
       ${histSVG(s.bins, m.pass)}
       ${bandsHTML(s)}
     </div>
+    ${whatIfHTML(A)}
     ${groupChartsHTML(A)}
     ${groupQualityHTML(A)}
     ${spreadHTML(A)}
@@ -1435,13 +1472,14 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'f-q') { state.filter.q = t.value; state.filter.limit = 100; $('#stbl').innerHTML = studentsHTML(); return; }
+  if (t.id === 'wi-range') { state.whatIf = +t.value; $('#wi-val').textContent = `${num(state.whatIf)}/${num(state.meta.max)}`; $('#wi-out').innerHTML = whatIfOut(state.A, state.whatIf); return; }
   if (!t.id || !t.id.startsWith('m-')) return;
   const k = t.id.slice(2);
   if (k === 'max' || k === 'pass') {
     const v = parseFloat(t.value);
     if (!(v >= (k === 'max' ? 1 : 0))) { t.setAttribute('aria-invalid', 'true'); return; }
     t.removeAttribute('aria-invalid');
-    state.meta[k] = v; reanalyze(); renderMain();
+    state.meta[k] = v; state.whatIf = null; reanalyze(); renderMain();
   } else { state.meta[k] = t.value; remember(k, t.value.trim()); if (k === 'testName' || k === 'college' || k === 'batch' || k === 'date') renderMainTitle(); }
 });
 function renderMainTitle() {
@@ -1455,11 +1493,18 @@ document.addEventListener('click', e => {
   else if (t.dataset.sort) { const k = t.dataset.sort; state.sort = {key: k, dir: state.sort.key === k ? -state.sort.dir : (k === 'label' ? 1 : -1)}; $('#gtable').innerHTML = groupTableHTML(state.A); }
   else if (t.id === 'start-over') {
     state.att = []; state.na = []; state.files = {att: null, na: null}; state.A = null;
-    Object.assign(state.meta, {batch: '', testName: '', date: '', max: 20, pass: 10});
+    Object.assign(state.meta, {batch: '', testName: '', date: '', max: 20, pass: 10}); state.whatIf = null;
     state.filter = {q: '', group: '', status: 'all', limit: 100}; state.ssort = {key: 'group', dir: 1};
     render(); window.scrollTo(0, 0);
   }
   else if (t.dataset.remove) { state.files[t.dataset.remove] = null; state[t.dataset.remove] = []; if (!state.files.att) { state.att = []; state.na = []; state.files.na = null; } reanalyze(); render(); }
+  else if (t.id === 'wi-use') {
+    // apply the tried mark: same path as typing it into "Pass mark" in Report details
+    state.meta.pass = state.whatIf; state.whatIf = null;
+    const f = $('#m-pass'); if (f) { f.value = state.meta.pass; f.removeAttribute('aria-invalid'); }
+    reanalyze(); renderMain();
+    const h = $('#whatif'); if (h) h.querySelector('#wi-range').focus({preventScroll: true});
+  }
   else if (t.id === 'more') { state.filter.limit += 200; $('#stbl').innerHTML = studentsHTML(); }
   else if (t.id === 'dl-all') withBusy(t, async say => { say('Building the college summary...'); const b = await buildPdf(null); download(new Blob([b], {type: 'application/pdf'}), `${baseName()}_College_Summary.pdf`); });
   else if (t.id === 'dl-group') withBusy(t, async say => { const key = $('#grp-select').value, g = state.A.groups.find(x => x.key === key); say(`Building ${g.label}...`); const b = await buildPdf(key); download(new Blob([b], {type: 'application/pdf'}), `${baseName()}_${safeName(g.label)}_Report.pdf`); });
