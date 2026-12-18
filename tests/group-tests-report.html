@@ -844,6 +844,16 @@ function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTi
 /* ---------- file loading ---------- */
 function showError(msg){const e=$('#err');e.textContent=msg;e.hidden=false;}
 function pickFile(){$('#file').value='';$('#file').click();}
+// ID columns (Member Id, roll number and similar) keep the text the sheet shows, so "007" stays "007"
+// instead of becoming 7. Long numbers keep every digit rather than Excel's "1.60422E+11".
+const ID_HEAD=/^(member\s*id|student\s*id|user\s*id|id|roll\s*(no|number)?\.?|reg(istration)?\.?\s*(no|number)\.?|hall\s*ticket(\s*(no|number))?\.?|ht\s*no\.?|admission\s*(no|number)\.?|enrol?l?ment\s*(no|number)\.?)$/i;
+function keepIds(ws){if(!ws||!ws['!ref'])return;const U=XLSX.utils,R=U.decode_range(ws['!ref']);
+ for(let r=R.s.r;r<=Math.min(R.e.r,R.s.r+9);r++){const cols=[];
+  for(let c=R.s.c;c<=R.e.c;c++){const h=ws[U.encode_cell({r,c})];if(h&&h.v!=null&&ID_HEAD.test(String(h.v).trim()))cols.push(c)}
+  if(!cols.length)continue;
+  for(let rr=r+1;rr<=R.e.r;rr++)cols.forEach(c=>{const x=ws[U.encode_cell({r:rr,c})];if(!x||x.t!=='n')return;
+   const w=x.w!=null?String(x.w).trim():'',t=/^\d+$/.test(w)?w:Number.isInteger(x.v)?String(x.v):(w||String(x.v));x.t='s';x.v=t;x.w=t});
+  return}}
 async function loadFile(file){
   $('#err').hidden=true;
   if(!file)return;
@@ -854,6 +864,7 @@ async function loadFile(file){
     let ds=null,lastErr=null;
     for(const name of wb.SheetNames){
       try{
+        keepIds(wb.Sheets[name]);
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:false});
         ds=parseRows(rows);break;
       }catch(e){lastErr=e;}

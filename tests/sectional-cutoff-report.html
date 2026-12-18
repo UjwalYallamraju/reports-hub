@@ -102,9 +102,19 @@ const dl=d=>`<span class="${d>.5?'gd':d<-.5?'bd':''}">${(d>0?'▲ +':d<0?'▼ ':
 // Column detection works for CodeTantra-style exports and other platforms' sheets.
 const SEC=/\(\s*(\d+(?:\.\d+)?)\s*(?:m|marks?)?\s*\)\s*$/i;
 const DONE=/^(completed?|submitted|auto[\s-]?submitted|attempted|finished|evaluated|ended)\b/i;
+// ID columns (Member Id, roll number and similar) keep the text the sheet shows, so "007" stays "007"
+// instead of becoming 7. Long numbers keep every digit rather than Excel's "1.60422E+11".
+const ID_HEAD=/^(member\s*id|student\s*id|user\s*id|id|roll\s*(no|number)?\.?|reg(istration)?\.?\s*(no|number)\.?|hall\s*ticket(\s*(no|number))?\.?|ht\s*no\.?|admission\s*(no|number)\.?|enrol?l?ment\s*(no|number)\.?)$/i;
+function keepIds(ws){if(!ws||!ws['!ref'])return;const U=XLSX.utils,R=U.decode_range(ws['!ref']);
+ for(let r=R.s.r;r<=Math.min(R.e.r,R.s.r+9);r++){const cols=[];
+  for(let c=R.s.c;c<=R.e.c;c++){const h=ws[U.encode_cell({r,c})];if(h&&h.v!=null&&ID_HEAD.test(String(h.v).trim()))cols.push(c)}
+  if(!cols.length)continue;
+  for(let rr=r+1;rr<=R.e.r;rr++)cols.forEach(c=>{const x=ws[U.encode_cell({r:rr,c})];if(!x||x.t!=='n')return;
+   const w=x.w!=null?String(x.w).trim():'',t=/^\d+$/.test(w)?w:Number.isInteger(x.v)?String(x.v):(w||String(x.v));x.t='s';x.v=t;x.w=t});
+  return}}
 async function load(files){const T=[],E=[];
  for(const f of files){try{
-  const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
+  const wb=XLSX.read(await f.arrayBuffer());keepIds(wb.Sheets[wb.SheetNames[0]]);const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null});
   if(!rows.length)continue;
   const H=Object.keys(rows[0]),col=re=>H.find(h=>re.test(String(h).trim()));
   const cE=col(/^e-?mail(\s*id)?$/i),cId=col(/^(member\s*id|student\s*id|roll\s*(no|number)|reg(istration)?\s*(no|number)|user\s*id|id)\.?$/i),cN=col(/^(name|student\s*name|full\s*name|candidate\s*name)$/i),cG=col(/^(groups?|batch(es)?|class|branch)$/i),cS=col(/^(status|test\s*status|attempt\s*status)$/i);
