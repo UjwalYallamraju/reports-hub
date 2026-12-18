@@ -1,7 +1,6 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from "react";
 import * as XLSX from "xlsx";
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+import { buildCoursePdf } from "./pdfReport.js";
 import {
   FileSpreadsheet, X, Download, AlertTriangle, KeyRound,
   Users, GraduationCap, TrendingUp, ChevronDown, ChevronRight,
@@ -1029,113 +1028,20 @@ export default function CourseInsightsApp() {
     }
   };
 
-  // Direct-to-PDF export: snapshots each marked report chunk ([data-pdf-block])
-  // as an image via html2canvas, then packs those images onto A4 pages with
-  // jsPDF — same "fit as many blocks as fit, only break when a block doesn't
-  // fit" logic as the print stylesheet, but producing real PDF bytes so
-  // there's no print dialog step. A block taller than a page (a long table)
-  // is sliced across pages so nothing gets cut off.
-  //
-  // Large reports were triggering the browser's "Page Unresponsive" warning
-  // because html2canvas does heavy synchronous rasterization work; running
-  // many of those back-to-back with no gap blocks the main thread long enough
-  // to trip Chrome's watchdog. Two things fix that: (1) yielding to the event
-  // loop between every block via a 0ms timeout, which resets the watchdog and
-  // lets the UI repaint, and (2) breaking big chunks like the password-not-set
-  // list into one block per section instead of one giant block.
+  // Direct-to-PDF export: the report is written as a real PDF (searchable text, vector charts,
+  // tables that break between rows and repeat their headings), see pdfReport.js.
   const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve, 0));
-
   const downloadPdf = async () => {
-    if (!reportRef.current) return;
+    if (!insights) return;
     setGeneratingPdf(true);
     setPdfError("");
     setPdfProgress({ done: 0, total: 0 });
-    await yieldToBrowser(); // let the "Generating PDF…" button state paint before heavy work starts
-
+    await yieldToBrowser(); // let the "Generating PDF…" button state paint before the work starts
     try {
-      const pageWidthMm = 210; // A4
-      const pageHeightMm = 297;
-      const marginMm = 10;
-      const usableWidthMm = pageWidthMm - marginMm * 2;
-      const usableHeightMm = pageHeightMm - marginMm * 2;
-      const gapMm = 4;
-
-      const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });
-      let cursorY = marginMm;
-      let firstBlock = true;
-
-      const blocks = Array.from(reportRef.current.querySelectorAll('[data-pdf-block="true"]')).filter(
-        (el) => el.offsetHeight > 0
-      );
-      setPdfProgress({ done: 0, total: blocks.length });
-
-      for (let i = 0; i < blocks.length; i++) {
-        const el = blocks[i];
-        const canvas = await html2canvas(el, {
-          scale: 1.5,
-          backgroundColor: "#ffffff",
-          useCORS: true,
-          logging: false,
-        });
-
-        const pxPerMm = canvas.width / usableWidthMm;
-        const usableHeightPx = usableHeightMm * pxPerMm;
-        const totalHeightPx = canvas.height;
-        const bottomMm = pageHeightMm - marginMm;
-
-        // Where this block may be cut: the bottom of any table row, so a page break
-        // never runs through a line of text. Rows and tables are measured in canvas px.
-        const box = el.getBoundingClientRect();
-        const k = canvas.width / box.width;
-        const at = (y) => (y - box.top) * k;
-        const cuts = Array.from(el.querySelectorAll("tr")).map((tr) => at(tr.getBoundingClientRect().bottom)).sort((p, q) => p - q);
-        const tables = Array.from(el.querySelectorAll("table")).map((t) => {
-          const head = t.querySelector("thead tr") || Array.from(t.rows).find((r) => r.querySelector("th"));
-          const tb = t.getBoundingClientRect();
-          return head ? { top: at(tb.top), bottom: at(tb.bottom), ht: at(head.getBoundingClientRect().top), hb: at(head.getBoundingClientRect().bottom) } : null;
-        }).filter(Boolean);
-        const put = (y0, h) => {
-          const c = document.createElement("canvas");
-          c.width = canvas.width;
-          c.height = Math.max(1, Math.round(h));
-          c.getContext("2d").drawImage(canvas, 0, y0, canvas.width, h, 0, 0, canvas.width, h);
-          pdf.addImage(c.toDataURL("image/png"), "PNG", marginMm, cursorY, usableWidthMm, h / pxPerMm);
-          cursorY += h / pxPerMm;
-        };
-
-        // A block that doesn't fit in what's left of the page starts on a fresh page.
-        if (!firstBlock && cursorY > marginMm && totalHeightPx / pxPerMm > bottomMm - cursorY) {
-          pdf.addPage();
-          cursorY = marginMm;
-        }
-        let renderedPx = 0;
-        while (renderedPx < totalHeightPx - 0.5) {
-          if (renderedPx > 0) {
-            // the rest of an oversized block always continues on a fresh page
-            pdf.addPage();
-            cursorY = marginMm;
-          }
-          // continuing inside a table: repeat its column headings first
-          const tbl = renderedPx > 0 ? tables.find((t) => renderedPx > t.hb + 1 && renderedPx < t.bottom - 1) : null;
-          const headPx = tbl ? tbl.hb - tbl.ht : 0;
-          const roomPx = (bottomMm - cursorY) * pxPerMm - headPx;
-          let end;
-          if (totalHeightPx - renderedPx <= roomPx) end = totalHeightPx;
-          else {
-            const fit = cuts.filter((c) => c > renderedPx + 1 && c <= renderedPx + roomPx);
-            end = fit.length ? fit[fit.length - 1] : renderedPx + Math.min(roomPx, usableHeightPx);
-          }
-          if (tbl) put(tbl.ht, headPx);
-          put(renderedPx, end - renderedPx);
-          renderedPx = end;
-          firstBlock = false;
-        }
-        cursorY += gapMm;
-
-        setPdfProgress({ done: i + 1, total: blocks.length });
-        await yieldToBrowser(); // give the browser a chance to paint/respond before the next heavy capture
-      }
-
+      const pdf = buildCoursePdf({
+        insights, collegeName, collegeLogo, generatedDate, threshold, avgMax, goodMax,
+        courseRiskThreshold, totalAtRiskCourses, includeStudentData,
+      });
       const slug = reportFileSlug();
       pdf.save(slug ? `${slug}-course-progress-report.pdf` : "course-progress-report.pdf");
     } catch (err) {
