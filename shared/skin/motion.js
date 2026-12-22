@@ -129,7 +129,7 @@
     addEventListener('dragend', function () { setOver(null); });
     document.addEventListener('click', function (e) { var z = zoneOf(e.target); if (z) lastZone = z; }, true);
     document.addEventListener('change', function (e) {
-      if (e.target && e.target.type === 'file' && e.target.files && e.target.files.length) sweep(zoneOf(e.target) || lastZone);
+      if (e.target && e.target.type === 'file' && !e.target.hasAttribute('data-extra-file') && e.target.files && e.target.files.length) sweep(zoneOf(e.target) || lastZone);
     }, true);
   }
 
@@ -256,7 +256,8 @@
     if (moving) A.animate(hint, {opacity: [0, 1], translateY: [24, 0], duration: 520, ease: 'outBack(1.4)'});
   }
   if (READS) {
-    document.addEventListener('change', function (e) { var t = e.target; if (t && t.type === 'file') check2(t.files); }, true);
+    // a second, optional file box (marked data-extra-file, such as Group-wise's course progress file) is not this tool's main file
+    document.addEventListener('change', function (e) { var t = e.target; if (t && t.type === 'file' && !t.hasAttribute('data-extra-file')) check2(t.files); }, true);
     document.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) check2(e.dataTransfer.files); }, true);
   }
 

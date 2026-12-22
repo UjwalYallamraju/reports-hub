@@ -111,6 +111,8 @@ details.format code{font:500 13px/1.4 ui-monospace,Menlo,Consolas,monospace;back
 .hint{font-size:12.5px;color:#686D76;line-height:1.4}
 .logo-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .logo-thumb{height:32px;width:auto;max-width:110px;object-fit:contain;border:1px solid var(--rule);border-radius:6px;background:var(--surface);padding:3px}
+.cl-link{max-width:190px;width:100%;padding:5px 6px;font:inherit;font-size:13px}
+#clFile{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}#clFile[hidden]{display:none}
 .link-btn{background:none;border:0;padding:4px 2px;color:var(--primary);font-size:13px;font-weight:600;cursor:pointer}
 .link-btn:hover{text-decoration:underline}
 
@@ -311,6 +313,12 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
         <label class="check"><input type="checkbox" id="fAnnex" checked><span>Student-wise results for every student</span></label>
         <label class="check"><input type="checkbox" id="fNames" checked><span>Show student names in top and at-risk lists</span></label>
         <p class="hint">When names are off, those lists show the Member Id instead.</p>
+        <hr>
+        <h2>Course progress (optional)</h2>
+        <p class="hint">Add the course progress export for the same students to see how course completion and test scores go together.</p>
+        <div class="field" id="clFile" hidden><span class="lab" id="clName"></span><button type="button" class="link-btn" id="btnClRemove">Remove</button></div>
+        <div class="actions"><button type="button" class="btn block" id="btnClAdd">Add course progress file</button></div>
+        <input type="file" id="clInput" data-extra-file accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
         <hr>
         <h2>Student report cards</h2>
         <p class="hint">One page per student: score in every test against the section average, rank, trend and the tests to work on. Uses the section and pass mark chosen above.</p>
@@ -771,6 +779,20 @@ function buildPdf(jsPDF,A,cfg,img){
       doc.text(T((A.attention.length-cap)+' more students are flagged'+(cfg.annexure?' in the student-wise results.':' in the Excel summary.')),M,y+1);y+=6;}
   }
 
+  /* course progress compared with test scores (only when a course file was added) */
+  if(cfg.courseLink){
+    const L=cfg.courseLink,B=window.CTCourseLink.BANDS;
+    h2('Course progress and test scores','Matched '+L.matched+' of '+L.total+' students with the course file. Each cell is the average score in the tests compared with that course, with the number of students in brackets. These figures show what goes together; they do not show that one causes the other.');
+    bullets(L.per.map(p=>({tone:'info',text:p.sentence})));
+    table({cols:[{h:'Course',w:44,v:p=>p.course.label},{h:'Compared with',w:42,v:p=>p.against}].concat(B.map((b,i)=>({h:b.label,w:24,a:'r',v:p=>p.bands[i].n?Math.round(p.bands[i].avg*100)+'% ('+p.bands[i].n+')':'-'}))),rows:L.per});
+    if(L.students.length){
+      h3('Behind on both ('+L.students.length+' student'+(L.students.length===1?'':'s')+')');
+      font('helvetica','normal',8.6);tc(MUTED);doc.text(T('Below the pass mark of '+A.pass+'% in the tests compared with a course, with under half of that course done. Most courses first; details in the Excel summary.'),M,y+1,{maxWidth:CW});y+=6;
+      table({cols:[{h:'S.No',w:12,a:'r',v:(x,i)=>i+1},{h:'Name',w:42,v:x=>cfg.names?x.r.name:(x.r.id||'')},{h:'Section',w:24,v:x=>x.r.group},{h:'Courses',w:16,a:'r',v:x=>x.items.length},
+        {h:'Behind in (course done)',w:88,v:x=>x.items.map(i=>i.course.label+' '+Math.round(i.v)+'%').join(', ')}],rows:L.students});
+    }
+  }
+
   /* annexure */
   if(cfg.annexure){
     newPage();
@@ -896,7 +918,7 @@ async function loadFile(file){
   }
 }
 function start(ds,name){
-  state.ds=ds;state.fileName=name;
+  state.ds=ds;state.fileName=name;state.courseLinks={};state.clAll=false;
   state.opts={group:'all',pass:50,absentZero:true};
   state.limit=25;state.sort={key:'rank',dir:1};state.q='';
   state.cfg.title=(ds.meta.program?ds.meta.program+' ':'')+'Test Analysis Report';
@@ -1046,6 +1068,7 @@ function today(){return new Date().toLocaleDateString('en-GB',{day:'numeric',mon
 function refresh(){
   state.A=analyze(state.ds,state.opts);
   renderReport();drawCharts();
+  if(window.CTCourseLink)CTCourseLink.render();
   if(window.CTReportCards)CTReportCards.sync();
 }
 function heat(p){return p==null?'':'h-'+bandOf(p).key;}
@@ -1229,7 +1252,8 @@ async function downloadPdf(){
       attendance:chartImage(cfgAttend,A,1040,312)
     };
     const cfg={title:state.cfg.title||'Test Analysis Report',institution:state.cfg.institution.trim(),preparedBy:state.cfg.preparedBy.trim(),
-      batch:state.cfg.batch,scope:scopeLabel(),date:today(),annexure:state.cfg.annexure,names:state.cfg.names,logo:state.cfg.logo};
+      batch:state.cfg.batch,scope:scopeLabel(),date:today(),annexure:state.cfg.annexure,names:state.cfg.names,logo:state.cfg.logo,
+      courseLink:window.CTCourseLink?CTCourseLink.pdfData(A):null};
     const doc=buildPdf(window.jspdf.jsPDF,A,cfg,img);
     const blob=doc.output('blob');
     const scope=state.opts.group==='all'?'':'-'+slug(state.opts.group);
@@ -1241,7 +1265,7 @@ async function downloadXlsx(){
   if(typeof XLSX==='undefined'){toast('The spreadsheet tools did not load. Reload the page and try again.');return;}
   try{
     const wb=XLSX.utils.book_new();
-    summarySheets(state.A).forEach(s=>{
+    summarySheets(state.A).concat(window.CTCourseLink?CTCourseLink.sheets(state.A):[]).forEach(s=>{
       const ws=XLSX.utils.aoa_to_sheet(s.rows);
       ws['!cols']=s.rows[0].map((h,i)=>({wch:Math.min(38,Math.max(10,String(h).length+2,...s.rows.slice(1,40).map(r=>String(r[i]==null?'':r[i]).length+2)))}));
       XLSX.utils.book_append_sheet(wb,ws,s.name);
@@ -1315,6 +1339,7 @@ function init(){
 init();
 </script>
 <script src="group-report-cards.js"></script>
+<script src="group-course-link.js"></script>
 <script src="../shared/vendor/anime.umd.min.js"></script>
 <script src="../shared/detect.js"></script>
 <script src="../shared/skin/motion.js" data-items="#report .rp-head,#report .kpi,#report section.blk" data-count="#report .kpi .v" data-drop="#drop"></script>
