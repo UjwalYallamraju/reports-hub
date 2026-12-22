@@ -62,3 +62,25 @@ def test_excel_download(page, tool, tmp_path):
     rows = sum(1 for ws in wb.worksheets for _ in ws.iter_rows())
     assert rows > 20, f"only {rows} rows in {wb.sheetnames}"
     assert page.errors == []
+
+
+@pytest.mark.parametrize("tool", TOOLS)
+def test_copy_summary(browser, site, tool):
+    """The "Copy summary" button appears with the report and copies a short, plain summary."""
+    ctx = browser.new_context(viewport={"width": 1366, "height": 900}, reduced_motion="reduce",
+                              permissions=["clipboard-read", "clipboard-write"])
+    ctx.route("https://fonts.**", lambda r: r.abort())
+    page = ctx.new_page()
+    page.site = site
+    open_tool(page, tool)
+    assert not page.locator(".ct-sum-btn").is_visible(), "summary button shown before there is a report"
+    load_sample(page, tool)
+    page.locator(".ct-sum-btn").click()
+    page.wait_for_timeout(300)
+    text = page.evaluate("navigator.clipboard.readText()")
+    lines = text.splitlines()
+    assert 3 <= len(lines) <= 7, f"summary is {len(lines)} lines:\n{text}"
+    assert lines[1].startswith("Result: "), text
+    assert "\u2014" not in text, "em dash in the summary"
+    assert page.locator(".ct-sum-btn").inner_text().strip() == "Copied"
+    ctx.close()

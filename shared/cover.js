@@ -519,6 +519,7 @@
     '[data-mode="light"] .ccd input[type=text],[data-mode="light"] .ccd textarea{background:#F1EEE7;border-color:#E3E0D8;color:#1C1F26}' +
     '[data-mode="light"] .ccd legend{color:#5E6470}[data-mode="light"] .ccd input[type=text]:focus,[data-mode="light"] .ccd textarea:focus{outline-color:#C2410C}[data-mode="light"] .ccd-on input{accent-color:#C2410C}[data-mode="light"] .ccd-on{background:#F1EEE7;border-color:#E3E0D8}' +
     '[data-mode="light"] .ccd .logo button,[data-mode="light"] .ccd-f button{border-color:#E3E0D8;color:#1C1F26}[data-mode="light"] .ccd-prev{box-shadow:0 10px 30px -16px rgba(28,31,38,.5);outline:1px solid #E3E0D8}' +
+    '.ct-bar-actions{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:nowrap}.ct-bar-actions .ct-cover-btn{margin-left:0}' +
     '@media print{.ct-cover-btn,.ccd{display:none!important}}';
   document.head.appendChild(css);
 
@@ -529,12 +530,71 @@
   var setBtn = function () { btn.lastChild.textContent = toolS.enabled ? 'On' : 'Off'; };
   setBtn();
   btn.addEventListener('click', function () { open(); });
+  // "Copy summary": a few plain lines about the report, ready to paste into WhatsApp or an email.
+  var SUM_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>';
+  var sbtn = document.createElement('button');
+  sbtn.type = 'button'; sbtn.className = 'ct-cover-btn ct-sum-btn'; sbtn.hidden = true;
+  sbtn.title = 'Copy a short summary of this report to paste into WhatsApp or an email';
+  sbtn.innerHTML = SUM_ICON + '<span>Copy summary</span>';
+  var live = document.createElement('span');
+  live.setAttribute('aria-live', 'polite'); live.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)';
+  function summaryText() {
+    var c = content(); if (!c) return '';
+    var t = function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); };
+    var dots = function (x) { return t(x).replace(/\s*\u00b7\s*/g, ', '); };
+    var L = [];
+    // 1. what the report is
+    L.push(t(c.title) + (t(c.subtitle) ? ' (' + dots(c.subtitle) + ')' : ''));
+    // 2. the headline result, with the pass mark or cut-off it was measured against
+    var rule = dots(c.cutoffs);
+    if (t(c.big)) L.push('Result: ' + t(c.big) + ' ' + t(c.bigOf) + '.' + (rule ? ' ' + rule + '.' : ''));
+    else if (rule) L.push(rule + '.');
+    // 3. the other headline figures on one line
+    var figs = (c.kpis || []).filter(function (k) { return k && t(k.value) && t(k.value) !== t(c.big); })
+      .map(function (k) { return t(k.label) + ': ' + t(k.value); });
+    if (figs.length) L.push(figs.join('; '));
+    // 4. the first two findings, if they are short enough to read in a message
+    ['g0', 'g1', 'g2'].map(function (g) { return t(c[g]); })
+      .filter(function (f) { return f && f.length <= 220; }).slice(0, 2)
+      .forEach(function (f) { L.push('- ' + f); });
+    // 5. who and when
+    var foot = [t(c.collegeName), t(c.date)].filter(Boolean).join(', ');
+    if (foot) L.push(foot);
+    return L.join('\n');
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return legacyCopy(text); });
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove(); return ok;
+  }
+  var sumTimer = 0;
+  sbtn.addEventListener('click', function () {
+    var text = summaryText(); if (!text) return;
+    copyText(text).then(function (ok) {
+      var label = sbtn.querySelector('span');
+      label.textContent = ok ? 'Copied' : 'Could not copy';
+      live.textContent = ok ? 'Summary copied. Paste it into WhatsApp or an email.' : 'Your browser did not allow copying.';
+      clearTimeout(sumTimer); sumTimer = setTimeout(function () { label.textContent = 'Copy summary'; live.textContent = ''; }, 2200);
+    });
+  });
+  window.CTSummary = {text: summaryText};
+  // the two buttons stay side by side, at the right of the bar, and wrap together on narrow screens
+  var pair = document.createElement('div');
+  pair.className = 'ct-bar-actions';
+  pair.appendChild(sbtn); pair.appendChild(btn);
   var placeBtn = function () {
     var bar = document.querySelector('.ct-bar'); if (!bar) return;
     var host = bar.querySelector('.ct-bar-in') || bar.querySelector(':scope > .wrap') || bar;
-    if (btn.parentNode !== host) host.appendChild(btn);
+    if (pair.parentNode !== host) { host.appendChild(pair); host.appendChild(live); }
     var has = !!content();
     if (btn.hidden === has) btn.hidden = !has;
+    if (sbtn.hidden === has) sbtn.hidden = !has;
   };
   var pq = false;
   new MutationObserver(function () { if (!pq) { pq = true; setTimeout(function () { pq = false; placeBtn(); }, 250); } }).observe(document.body, {childList: true, subtree: true});
