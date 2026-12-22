@@ -67,6 +67,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
 <script src="../shared/test-memory.js"></script>
+<script src="../shared/history.js"></script>
 <header class="ct-bar"><div class="wrap">
 <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M3 21h18"/><path d="M14 8h6v6"/></svg></span><div class="ct-th-t"><b>Sectional cut-off report</b><small>Qualification by section cut-offs, for any company's mock test</small></div></div>
 <nav id="modes"><button data-m="single" class="on">Single test</button><button data-m="multi">Growth across tests</button></nav><div id="pdfbox" hidden><label class="ck"><input type="checkbox" id="incl" checked>Include student list</label><button class="pb" id="pdf">Download complete PDF</button><button class="pb alt" id="xls">Download Excel</button><select id="pdfb" title="Choose a batch"></select><button class="pb alt" id="pdfB">Download batch PDF</button><button class="pb alt" id="pdfN" title="Separate list for the academic coordinator">Not attempted PDF</button></div></div></header>
@@ -81,7 +82,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 </ul></details>
 <div id="files"></div><div class="msg" id="msg" role="alert"></div></section>
 <section class="card" id="cfg" hidden></section>
-<div id="out"></div></main>
+<div id="out"></div><div id="ct-hist-slot"></div></main>
 <script>
 const ORG_KEY='ctr.cutoff.org',S={ovSet:false,title:'',co:(()=>{try{return localStorage.getItem(ORG_KEY)||''}catch(e){return ''}})(),scope:'',mode:'single',tests:[],cut:{},ov:40,sel:0,q:'',bf:'',rf:'',tf:'',sk:'tot',sd:-1,md:-1,open:new Set(),P:[],all:new Set(),full:false};
 const $=s=>document.querySelector(s),pc=(a,b)=>b?a/b*100:0,f1=x=>(Math.round(x*10)/10).toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0,last=a=>a[a.length-1];
@@ -160,6 +161,17 @@ function restoredNote(names){const old=document.querySelector('.ct-remembered');
  const box=CTTestMemory.note(`Using the cut-offs you chose for ${S.tests.length>1?'these files':'this file'} last time: overall minimum ${fm(S.ov)} marks, ${secTxt}.`,()=>{
   CTTestMemory.forget('cutoff',S.memId);names.forEach(n=>S.cut[n]=40);S.ov=Math.round(last(S.tests).max*.4);S.ovSet=false;S.restored=null;buildCfg(names);render()});
  $('#cfg').appendChild(box)}
+// semester history (shared/history.js): the test shown (in the growth view, the one selected)
+if(window.CTHistory)CTHistory.attach({tool:'cutoff',slot:()=>document.getElementById('ct-hist-slot'),
+ peek:()=>S.tests&&S.tests.length&&S.tests[S.sel]?{title:S.tests[S.sel].name,scope:'All'}:null,
+ entry:()=>{const t=S.tests&&S.tests[S.sel];if(!t)return null;const s=stats(t);
+  const per=st=>{const a=st.filter(x=>x.att),q=a.filter(x=>x.q);return{qr:pc(q.length,a.length),avg:avg(a.map(x=>x.pct)),part:pc(a.length,st.length),hid:a.filter(x=>x.tp&&x.f.length).length,enr:st.length}};
+  const B=[...new Set(t.st.map(x=>x.batch))].sort((a,b)=>NAT.compare(a,b));
+  return{title:t.name,date:t.date,scope:'All',files:[t.file||t.name],
+   metrics:[{key:'qr',label:'Qualified',kind:'pct'},{key:'avg',label:'Average score',kind:'pct'},{key:'part',label:'Attempted',kind:'pct'},{key:'hid',label:'Lost to sectionals',kind:'count'},{key:'enr',label:'Registered',kind:'count'}],
+   overall:per(t.st),sections:B.map(b=>({name:b,values:per(t.st.filter(x=>x.batch===b))})),valueLabel:'Score %',
+   students:t.st.map(x=>({id:x.id&&x.id!=='-'?x.id:'',name:x.name,section:x.batch,value:x.att?x.pct:null,
+    status:!x.att?'Did not attempt':x.q?'Qualified':x.tp&&x.f.length?'Reached the overall mark, below in '+x.f.join(', '):'Not qualified'}))}}});
 const ovHint=()=>{const h=$('#ovh'),t=S.tests[S.sel];if(h&&t)h.textContent=`${f1(pc(S.ov,t.max))}% of ${fm(t.max)} marks`};
 // Cut-offs are applied only when every box holds a valid number; otherwise the boxes are marked and the last valid values stay in use.
 function readCfg(){const ov=$('#ov'),cs=[...document.querySelectorAll('.cs')],T=Math.max(...S.tests.map(t=>t.max)),bad=[];let msg='';

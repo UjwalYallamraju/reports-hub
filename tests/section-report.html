@@ -149,6 +149,7 @@ svg .cnt{fill:var(--ink);font-weight:600}
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
 <script src="../shared/test-memory.js"></script>
+<script src="../shared/history.js"></script>
 <div class="bar ct-bar">
   <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div class="ct-th-t"><b>Section-wise test analysis</b><small>Sections, groups, findings and a PDF</small></div></div>
   <div class="bar-acts"><button class="btn ghost" id="xlsxBtn" disabled>Download Excel</button><button class="btn primary" id="pdfBtn" disabled>Download complete PDF</button></div>
@@ -236,6 +237,7 @@ svg .cnt{fill:var(--ink);font-weight:600}
     </div>
   </div>
   <div id="report"></div>
+  <div id="ct-hist-slot"></div>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -960,6 +962,26 @@ async function loadFile(f){
     window.scrollTo({top:0});
   } catch(e){ console.error(e); showErr(e.message || 'Could not read that file.'); }
 }
+// semester history (shared/history.js)
+if (window.CTHistory) CTHistory.attach({
+  tool: 'section',
+  slot: () => document.getElementById('ct-hist-slot'),
+  peek: () => state.data && state.a ? {title: meta().test || meta().title, scope: 'All'} : null,
+  entry: () => {
+    const d = state.data, a = state.a; if (!d || !a) return null;
+    const T = d.totalMax, m = meta(), Q = new Set(a.Q), pc = x => T ? x / T * 100 : 0;
+    return {
+      title: m.test || m.title, date: m.date, scope: 'All', files: [state.fileName],
+      metrics: [{key: 'passRate', label: 'Qualified', kind: 'pct'}, {key: 'avg', label: 'Average score', kind: 'pct'},
+                {key: 'attRate', label: 'Attempted', kind: 'pct'}, {key: 'N', label: 'Registered', kind: 'count'}],
+      overall: {passRate: a.passRate, avg: pc(a.avg), attRate: a.attRate, N: a.N},
+      sections: (a.groups || []).map(g => ({name: grpLabel(g.group), values: {passRate: g.passPct, avg: pc(g.avg), attRate: g.attPct, N: g.reg}})),
+      valueLabel: 'Total %',
+      students: d.cands.map(c => ({id: c.id, name: c.name, section: c.group ? grpLabel(c.group) : '', value: c.attempted ? pc(c.total) : null,
+        status: !c.attempted ? 'Did not attempt' : Q.has(c) ? 'Qualified' : 'Not qualified'}))
+    };
+  }
+});
 const fileIn = $('file');
 fileIn.addEventListener('change', () => { loadFile(fileIn.files[0]); fileIn.value=''; });
 ['dragenter','dragover'].forEach(ev => $('drop').addEventListener(ev, e => { e.preventDefault(); $('drop').classList.add('over'); }));

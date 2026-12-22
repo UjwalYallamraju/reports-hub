@@ -82,6 +82,7 @@ label.f input[type=text],label.f input[type=number],label.f input[type=date],lab
 
 /* main */
 .main{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;min-width:0}
+.hist-slot{grid-column:2;min-width:0}.hist-slot .ct-hist{margin-top:0}
 .titleblock h1{font-size:26px;line-height:1.2;margin:0;font-weight:700;letter-spacing:-.3px}
 .titleblock p{margin:4px 0 0;color:var(--ink2)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
@@ -133,7 +134,7 @@ tr:hover td{background:#F1EEE7}
 @media (max-width:980px){
   .layout{grid-template-columns:minmax(0,1fr)}
   aside{position:static;display:contents}            /* phones and tablets: files, then the report, then settings */
-  #p-files{order:0} .main{order:1} #p-details,#p-dl{order:2}
+  #p-files{order:0} .main{order:1} #p-details,#p-dl{order:2} .hist-slot{grid-column:auto;order:3}
   .kpis{grid-template-columns:repeat(2,1fr)}
   .filters{grid-template-columns:1fr}
   main{padding:18px}
@@ -151,6 +152,7 @@ tr:hover td{background:#F1EEE7}
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
 <script src="../shared/test-memory.js"></script>
+<script src="../shared/history.js"></script>
 <header class="top ct-bar">
   <div class="top-left">
     <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4"/></svg></span><div class="ct-th-t"><b>Single test report</b><small>Attempted and Not Attempted files from one test</small></div></div>
@@ -947,6 +949,7 @@ function renderShell() {
       </div>
     </aside>
     <section class="main" id="main"></section>
+    <div class="hist-slot" id="ct-hist-slot"></div>
   </div>`;
 }
 // Save the pass mark, maximum marks and "close to passing" gap for this test once someone changes them.
@@ -1576,6 +1579,29 @@ document.addEventListener('click', e => {
 for (const ev of ['dragover', 'dragenter']) document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.drop')) { e.preventDefault(); e.target.closest('.drop').classList.add('over'); } });
 for (const ev of ['dragleave', 'drop']) document.addEventListener(ev, e => { const d = e.target.closest && e.target.closest('.drop'); if (d) { e.preventDefault(); d.classList.remove('over'); if (ev === 'drop') handleFiles(e.dataTransfer.files); } });
 window.addEventListener('dragover', e => e.preventDefault()); window.addEventListener('drop', e => { if (!(e.target.closest && e.target.closest('.drop'))) e.preventDefault(); });
+
+/* ------------------------------------------------------------------ semester history (shared/history.js) */
+if (window.CTHistory) CTHistory.attach({
+  tool: 'single',
+  slot: () => document.getElementById('ct-hist-slot'),
+  peek: () => state.A ? {title: state.meta.testName || 'Test', scope: 'All'} : null,
+  entry: () => {
+    const A = state.A; if (!A) return null;
+    const m = state.meta, vals = st => ({passRate: st.passRate, avgPct: st.avgPct, part: st.part, registered: st.registered});
+    const sec = g => groupLabel(g);
+    return {
+      title: m.testName || 'Test', date: m.date, scope: 'All',
+      files: [state.files.att && state.files.att.name, state.files.na && state.files.na.name].filter(Boolean),
+      metrics: [{key: 'passRate', label: 'Pass rate', kind: 'pct'}, {key: 'avgPct', label: 'Average score', kind: 'pct'},
+                {key: 'part', label: 'Attempted', kind: 'pct'}, {key: 'registered', label: 'Registered', kind: 'count'}],
+      overall: vals(A.all), sections: A.groups.map(g => ({name: g.label, values: vals(g.st)})),
+      valueLabel: 'Score %',
+      students: state.att.map(a => ({id: a.id, name: a.name, section: sec(a.group), value: m.max ? a.score / m.max * 100 : null,
+          status: a.score >= m.pass ? 'Passed (pass mark ' + num(m.pass) + ' of ' + num(m.max) + ')' : 'Below the pass mark of ' + num(m.pass)}))
+        .concat(A.na.map(a => ({id: a.id, name: a.name, section: sec(a.group), value: null, status: 'Did not attempt'})))
+    };
+  }
+});
 
 render();
 })();

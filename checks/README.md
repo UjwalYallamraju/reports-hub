@@ -15,6 +15,7 @@ Automatic checks for the five tools and the landing pages. They run on GitHub af
 | `test_profile.py` | The college profile: old per-tool settings carried over, one tool fills the others (also live in another tab), the cover page uses it, the cut-off company name stays separate. |
 | `test_memory.py` | Settings chosen for a test come back when the same file is opened again, with a note; "Use the defaults" really goes back to the defaults. |
 | `test_security.py` | Every tool reads spreadsheets with SheetJS 0.20.2 or newer (older versions have known flaws with crafted files). |
+| `test_history.py` | Semester history: saving, the trend and its change sentence, one student across saved reports, the backup file and clearing. |
 | `test_design.py` | On the rendered pages: no em dashes or emoji, no purple, no pill-shaped buttons. |
 
 The expected numbers in `test_reports.py` come from the files in `shared/samples/`. If you change how a

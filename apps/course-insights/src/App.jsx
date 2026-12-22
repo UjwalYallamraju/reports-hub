@@ -559,6 +559,35 @@ export default function CourseInsightsApp() {
   const ROW_CAP = 50;
   const [showAll, setShowAll] = useState({});
   const [exportAll, setExportAll] = useState(false);
+  // semester history (shared/history.js): what "Save to semester history" stores for this report
+  const histRef = useRef({});
+  useEffect(() => {
+    if (!window.CTHistory) return;
+    const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const d = new Date(), iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    window.CTHistory.attach({
+      tool: "course",
+      slot: () => document.getElementById("ct-hist-slot"),
+      peek: () => (histRef.current.insights ? { title: "Course progress, " + MON[d.getMonth()] + " " + d.getFullYear(), scope: "All" } : null),
+      entry: () => {
+        const I = histRef.current.insights; if (!I) return null;
+        const share = (n, of) => (of ? (n / of) * 100 : 0);
+        const bandOf = (st) => (st.avg === null ? "No courses enabled" : ((I.categorizedStudents.find((c) => c.key !== "notApplicable" && c.test(st.avg)) || {}).title || ""));
+        return {
+          title: "Course progress, " + MON[d.getMonth()] + " " + d.getFullYear(), date: iso, scope: "All",
+          files: (histRef.current.courseFiles || []).map((f) => f.fileName),
+          metrics: [
+            { key: "avg", label: "Average completion", kind: "pct" }, { key: "atRiskPct", label: "At risk", kind: "pct" },
+            { key: "atRisk", label: "Students at risk", kind: "count" }, { key: "students", label: "Students", kind: "count" },
+          ],
+          overall: { avg: I.overallAvg, atRiskPct: share(I.totalAtRisk, I.totalEvaluable), atRisk: I.totalAtRisk, students: I.totalStudents },
+          sections: I.sections.map((s) => ({ name: s.label, values: { avg: s.avgOfAvgs, atRiskPct: share(s.atRisk.length, s.studentCount - s.notApplicableCount), atRisk: s.atRisk.length, students: s.studentCount } })),
+          valueLabel: "Completion %",
+          students: I.allStudentsFlat.map((st) => ({ id: st.id, name: st.name, section: st.sectionLabel, value: st.avg, status: bandOf(st) })),
+        };
+      },
+    });
+  }, []);
   const capRows = (key, list) => (exportAll || showAll[key] || list.length <= ROW_CAP + 10 ? list : list.slice(0, ROW_CAP));
   const MoreRows = ({ k, shown, total }) => (shown < total ? (
     <button type="button" className="cip-btn no-print" onClick={() => setShowAll((p) => ({ ...p, [k]: true }))}
@@ -922,6 +951,7 @@ export default function CourseInsightsApp() {
       mergedCount, totalCapped, branchCount: branchCharts.length,
     };
   }, [courseFiles, passwordFiles, threshold, avgMax, goodMax]);
+  histRef.current = { insights, courseFiles };   // for the semester history panel
 
   // Course-level at-risk count: how many (section, course) pairs fall below the
   // configurable course-risk threshold. Kept outside the insights useMemo since it
@@ -1928,6 +1958,8 @@ export default function CourseInsightsApp() {
           </div>
         </div>
       )}
+      {/* semester history panel (shared/history.js) is placed in here; React never renders children into it */}
+      <div id="ct-hist-slot" style={{ maxWidth: 1080, margin: "0 auto" }} />
     </div>
   );
 }
