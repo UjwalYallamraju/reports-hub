@@ -16,7 +16,8 @@
 <script src="../shared/sheet-reader.js"></script>
 <script src="../shared/vendor/chart-4.4.1.umd.min.js"></script>
 <script src="../shared/vendor/jspdf-2.5.1.umd.min.js"></script>
-<script src="../shared/libcheck.js" data-need="XLSX,Chart,jspdf"></script>
+<script src="../shared/vendor/jszip-3.10.1.min.js"></script>
+<script src="../shared/libcheck.js" data-need="XLSX,Chart,jspdf,JSZip"></script>
 <style>
 :root{
   --bg:#F7F5F0; --surface:#FFFFFF; --ink:#1C1F26; --muted:#5E6470; --rule:#E3E0D8;
@@ -310,6 +311,15 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
         <label class="check"><input type="checkbox" id="fAnnex" checked><span>Student-wise results for every student</span></label>
         <label class="check"><input type="checkbox" id="fNames" checked><span>Show student names in top and at-risk lists</span></label>
         <p class="hint">When names are off, those lists show the Member Id instead.</p>
+        <hr>
+        <h2>Student report cards</h2>
+        <p class="hint">One page per student: score in every test against the section average, rank, trend and the tests to work on. Uses the section and pass mark chosen above.</p>
+        <div class="field"><label for="rcStudent">One student</label><input type="text" id="rcStudent" list="rcList" placeholder="Type a name or Member Id" autocomplete="off"><datalist id="rcList"></datalist></div>
+        <div class="actions">
+          <button type="button" class="btn block" id="btnCard">Download this student's card</button>
+          <button type="button" class="btn block" id="btnCards">Download cards for all students (ZIP)</button>
+        </div>
+        <p class="hint" id="rcMsg" role="status" aria-live="polite"></p>
       </aside>
       <div class="report" id="report"></div>
     </div>
@@ -1036,6 +1046,7 @@ function today(){return new Date().toLocaleDateString('en-GB',{day:'numeric',mon
 function refresh(){
   state.A=analyze(state.ds,state.opts);
   renderReport();drawCharts();
+  if(window.CTReportCards)CTReportCards.sync();
 }
 function heat(p){return p==null?'':'h-'+bandOf(p).key;}
 function renderReport(){
@@ -1303,6 +1314,7 @@ function init(){
 }
 init();
 </script>
+<script src="group-report-cards.js"></script>
 <script src="../shared/vendor/anime.umd.min.js"></script>
 <script src="../shared/detect.js"></script>
 <script src="../shared/skin/motion.js" data-items="#report .rp-head,#report .kpi,#report section.blk" data-count="#report .kpi .v" data-drop="#drop"></script>

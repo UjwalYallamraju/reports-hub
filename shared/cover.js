@@ -447,7 +447,7 @@
   /* ===================== catch the tool's own PDF download ===================== */
   var WANT = {
     single: function (name) { return /_College_Summary\.pdf$/i.test(name); },
-    group: function (name) { return /\.pdf$/i.test(name); },
+    group: function (name) { return /\.pdf$/i.test(name) && !/^report-card/i.test(name); },   // student report cards get no cover
     section: function (name) { return /_analysis_report\.pdf$/i.test(name); },
     cutoff: function (name, btn) { return /(^|_)(Performance|Growth)_Report_/i.test(name) && !/Not_Attempted/i.test(name) && btn !== 'pdfB' && btn !== 'pdfN'; },   // a company name is added in front
     course: function (name) { return /course-progress-report.*\.pdf$/i.test(name); }
