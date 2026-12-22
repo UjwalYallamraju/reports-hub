@@ -2,7 +2,7 @@
    builds PDF charts, so every rule here is limited to the dark state. */
 :root:not([data-theme="light"]){
   --bg:#15171C; --card:#1C1F25; --ink:#ECEAE4; --mut:#A3A7AE; --line:#2C3038;
-  --pri:#F08A4B; --dblue:#7FA6CF; --ok:#6DBE95; --bad:#E2716A; --wn:#D9A441;
+  --pri:#8FA8F0; --dblue:#7FA6CF; --ok:#6DBE95; --bad:#E2716A; --wn:#D9A441;
   --okbg:rgba(109,190,149,.16); --badbg:rgba(226,113,106,.16); --wnbg:rgba(217,164,65,.16);
   /* text on those tints: 4.5:1 or more */
   --okt:#6DBE95; --wnt:#D9A441; --badt:#F08C85;
@@ -13,8 +13,8 @@
 :root:not([data-theme="light"]) .home{border-color:var(--ct-line2);border-radius:10px}
 :root:not([data-theme="light"]) .home:hover{background:var(--ct-blue-soft);border-color:var(--ct-blue)}
 :root:not([data-theme="light"]) header nav{background:#1A1C21;border-color:var(--ct-line2)}
-:root:not([data-theme="light"]) header nav button.on,:root:not([data-theme="light"]) .pb{background:#F08A4B;border-color:transparent;color:#15171C;box-shadow:none}
-:root:not([data-theme="light"]) .pb.alt{background:transparent;color:var(--ct-blue-ink);border-color:rgba(240,138,75,.55);box-shadow:none}
+:root:not([data-theme="light"]) header nav button.on,:root:not([data-theme="light"]) .pb{background:#8FA8F0;border-color:transparent;color:#15171C;box-shadow:none}
+:root:not([data-theme="light"]) .pb.alt{background:transparent;color:var(--ct-blue-ink);border-color:rgba(143,168,240,.55);box-shadow:none}
 :root:not([data-theme="light"]) .pb.alt:hover{background:var(--ct-blue-soft)}
 :root:not([data-theme="light"]) .card{background:var(--card);border-radius:12px;box-shadow:none}
 :root:not([data-theme="light"]) .kp.ok{background:var(--card)}
@@ -24,9 +24,9 @@
 :root:not([data-theme="light"]) .dz{background:rgba(28,31,37,.6);border-color:#3A3F48;border-radius:12px;transition:background .2s,border-color .2s,box-shadow .3s}
 :root:not([data-theme="light"]) .dz:hover{background:var(--ct-blue-soft);box-shadow:none}
 :root:not([data-theme="light"]) input,:root:not([data-theme="light"]) select{background:var(--ct-field);border-color:var(--ct-line2)}
-:root:not([data-theme="light"]) input:focus,:root:not([data-theme="light"]) select:focus{border-color:var(--ct-blue);box-shadow:0 0 0 3px rgba(240,138,75,.25);outline:none}
+:root:not([data-theme="light"]) input:focus,:root:not([data-theme="light"]) select:focus{border-color:var(--ct-blue);box-shadow:0 0 0 3px rgba(143,168,240,.25);outline:none}
 :root:not([data-theme="light"]) th{background:#202329}
 :root:not([data-theme="light"]) tr.dr:hover td,:root:not([data-theme="light"]) .in,:root:not([data-theme="light"]) .dt>td{background:rgba(255,255,255,.03)}
 :root:not([data-theme="light"]) .na{background:#262A31}
-:root:not([data-theme="light"]) .bt{border-color:rgba(240,138,75,.55);color:var(--ct-blue-ink)}
+:root:not([data-theme="light"]) .bt{border-color:rgba(143,168,240,.55);color:var(--ct-blue-ink)}
 :root:not([data-theme="light"]) .rh{border-left-color:#ECEAE4}

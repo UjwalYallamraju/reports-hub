@@ -8,7 +8,7 @@
   --ct-bg:#15171C; --ct-panel:#1C1F25; --ct-panel2:#23262D; --ct-field:#1A1C21;
   --ct-line:#2C3038; --ct-line2:#3A3F48;
   --ct-ink:#ECEAE4; --ct-muted:#A3A7AE; --ct-dim:#878C94;
-  --ct-blue:#F08A4B; --ct-blue-ink:#F08A4B; --ct-blue-soft:rgba(240,138,75,.15);
+  --ct-blue:#8FA8F0; --ct-blue-ink:#8FA8F0; --ct-blue-soft:rgba(143,168,240,.15);
   --ct-mint:#6DBE95; --ct-mint-ink:#6DBE95; --ct-mint-soft:rgba(109,190,149,.15);
   --ct-amber:#D9A441; --ct-amber-soft:rgba(217,164,65,.15);
   --ct-red:#E2716A; --ct-red-ink:#EC8F89; --ct-red-soft:rgba(226,113,106,.15);
@@ -22,7 +22,7 @@ body{
   color:var(--ct-ink);
 }
 h1,h2,h3{font-family:Sora,Inter,system-ui,sans-serif;letter-spacing:-.015em}
-::selection{background:rgba(240,138,75,.35);color:#ECEAE4}
+::selection{background:rgba(143,168,240,.35);color:#ECEAE4}
 :focus-visible{outline-color:var(--ct-blue-ink)!important}
 *{scrollbar-color:#3A3F48 transparent}
 ::-webkit-scrollbar{width:10px;height:10px}

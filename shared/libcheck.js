@@ -32,7 +32,7 @@
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = 'Reload';
-    btn.style.cssText = 'padding:8px 16px;border:0;border-radius:6px;background:#C2410C;color:#FFFFFF;font:600 14px system-ui,sans-serif;cursor:pointer';
+    btn.style.cssText = 'padding:8px 16px;border:0;border-radius:6px;background:#2D4FBF;color:#FFFFFF;font:600 14px system-ui,sans-serif;cursor:pointer';
     btn.addEventListener('click', function () { location.reload(); });
     box.appendChild(msg);
     box.appendChild(btn);

@@ -1,7 +1,7 @@
 /* Group-wise tests report: dark skin. Charts read these variables, so they follow too. */
 :root{
   --bg:#15171C; --surface:#1C1F25; --ink:#ECEAE4; --muted:#A3A7AE; --rule:#2C3038;
-  --primary:#F08A4B; --on-primary:#15171C; --primary-soft:rgba(240,138,75,.15); --focus:#F08A4B;
+  --primary:#8FA8F0; --on-primary:#15171C; --primary-soft:rgba(143,168,240,.15); --focus:#8FA8F0;
   --c1:#7FA6CF; --c2:#6DBE95; --c3:#D9A441; --c4:#E2716A; --c5:#7FB3B8; --c6:#8A8F98;
   --b-ex:#6DBE95; --b-good:#4C8F6E; --b-avg:#D9A441; --b-low:#E2716A;
   --serif:Sora,Inter,system-ui,sans-serif; --sans:Inter,"Segoe UI",system-ui,sans-serif;
@@ -10,9 +10,9 @@
 .topbar{background:#1C1F25}
 .jump a{color:var(--ct-muted)}
 .home{border-color:var(--ct-line2);border-radius:10px}
-.btn{background:transparent;color:var(--ct-blue-ink);border-color:rgba(240,138,75,.55);border-radius:8px;transition:transform .2s ease,background .2s ease}
-.topbar .btn{background:transparent;color:var(--ct-blue-ink);border-color:rgba(240,138,75,.55)}
-.btn.primary{background:#F08A4B;color:#15171C;border-color:transparent;box-shadow:none}
+.btn{background:transparent;color:var(--ct-blue-ink);border-color:rgba(143,168,240,.55);border-radius:8px;transition:transform .2s ease,background .2s ease}
+.topbar .btn{background:transparent;color:var(--ct-blue-ink);border-color:rgba(143,168,240,.55)}
+.btn.primary{background:#8FA8F0;color:#15171C;border-color:transparent;box-shadow:none}
 .btn:hover{transform:translateY(-1px)}
 
 h1{background:none;color:#ECEAE4}
@@ -24,7 +24,7 @@ h1{background:none;color:#ECEAE4}
 
 .panel,section.blk,.kpi,.empty{background:var(--surface);box-shadow:none}
 .field input[type=text],.field select,.tools input[type=search]{background:var(--ct-field);border-color:var(--ct-line2);color:var(--ct-ink)}
-.field input[type=text]:focus,.field select:focus,.tools input[type=search]:focus{box-shadow:0 0 0 3px rgba(240,138,75,.25);outline:none}
+.field input[type=text]:focus,.field select:focus,.tools input[type=search]:focus{box-shadow:0 0 0 3px rgba(143,168,240,.25);outline:none}
 .hint,.facts dt,.tbl small,.abs{color:var(--ct-dim)}
 .logo-thumb{background:#fff}
 .link-btn{color:var(--ct-blue-ink)}
@@ -45,5 +45,5 @@ h1{background:none;color:#ECEAE4}
 .tag.warn{background:var(--ct-red-soft);color:var(--ct-red-ink)}
 .toast{background:#ECEAE4;color:#15171C}
 .pct-in input{background:var(--ct-field);border-color:var(--ct-line2);color:var(--ct-ink)}
-.pct-in input:focus{box-shadow:0 0 0 3px rgba(240,138,75,.25)}
+.pct-in input:focus{box-shadow:0 0 0 3px rgba(143,168,240,.25)}
 .fixnote{background:#2A2418;border-color:#5A4A24;color:#E8C27A}

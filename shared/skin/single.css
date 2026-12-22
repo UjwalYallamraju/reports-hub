@@ -1,7 +1,7 @@
 /* Single test report: dark skin. */
 :root{
   --ink:#ECEAE4; --ink2:#A3A7AE; --muted:#878C94; --paper:#15171C; --card:#1C1F25; --line:#2C3038;
-  --pass:#6DBE95; --pass2:#4C8F6E; --amber:#D9A441; --fail:#E2716A; --accent:#F08A4B; --data:#7FA6CF; --track:#4A4F58; --accent-ink:#15171C;
+  --pass:#6DBE95; --pass2:#4C8F6E; --amber:#D9A441; --fail:#E2716A; --accent:#8FA8F0; --data:#7FA6CF; --track:#4A4F58; --accent-ink:#15171C;
   --radius:14px;
 }
 .top{background:#1C1F25;border-bottom:1px solid var(--line)}
@@ -20,10 +20,10 @@
 .file-row{background:var(--ct-field);border-color:var(--line)}
 .linkbtn,.add-file{color:var(--ct-blue-ink)}
 label.f input[type=text],label.f input[type=number],label.f input[type=date],label.f select,.field{background:var(--ct-field);border-color:var(--ct-line2);color:var(--ct-ink)}
-label.f input:focus,label.f select:focus,.field:focus{border-color:var(--ct-blue);box-shadow:0 0 0 3px rgba(240,138,75,.25);outline:none}
-.btn{border-radius:8px;background:#F08A4B;border-color:transparent;box-shadow:none;transition:transform .2s ease,filter .2s ease}
+label.f input:focus,label.f select:focus,.field:focus{border-color:var(--ct-blue);box-shadow:0 0 0 3px rgba(143,168,240,.25);outline:none}
+.btn{border-radius:8px;background:#8FA8F0;border-color:transparent;box-shadow:none;transition:transform .2s ease,filter .2s ease}
 .btn:hover{transform:translateY(-1px)}
-.btn.alt{background:transparent;color:var(--ct-blue-ink);border:1px solid rgba(240,138,75,.55);box-shadow:none}
+.btn.alt{background:transparent;color:var(--ct-blue-ink);border:1px solid rgba(143,168,240,.55);box-shadow:none}
 .btn.alt:hover{background:var(--ct-blue-soft)}
 
 .titleblock h1{font-size:30px}

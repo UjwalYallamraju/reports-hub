@@ -1,15 +1,15 @@
 /* CodeTantra Reports: "Report paper" colour system for the landing pages (Home, Tests, Courses,
    Privacy, Terms). Loaded last, after hub.css and home.css, and replaces their look in both modes.
    IDEA    the site looks like the report it makes: warm paper, near-black ink, quiet data colours.
-   RULES   burnt orange marks only things you can click; green, red and amber mean pass, fail and
-           borderline; no gradients, glows or coloured backdrops; cards have a 1px border and no shadow.
+   RULES   the action colour (blue since the app look, shared/app.css) marks only things you can click; green, red and amber mean pass, fail and
+           borderline. shared/app.css, loaded after this file, adds the corner glow, card shadows and rounder corners.
    MODES   paper by default; html[data-mode="dark"] is charcoal with warm off-white ink. */
 :root,[data-mode="light"]{
   color-scheme:light;
   --bg:#F7F5F0; --surface:#FFFFFF; --surface2:#F1EEE7; --panel:#FFFFFF; --panel2:#F1EEE7;
   --line:#E3E0D8; --line2:#D6D2C8;
   --ink:#1C1F26; --muted:#5E6470; --dim:#686D76;
-  --action:#C2410C; --action-hover:#A8380A; --on-action:#FFFFFF; --action-soft:#FBEDE4; --action-line:#EBC3A8;
+  --action:#2D4FBF; --action-hover:#243F9C; --on-action:#FFFFFF; --action-soft:#E7ECFA; --action-line:#C5D0F0;
   --d-blue:#2F5D8A; --d-green:#2E7D5B; --d-green-ink:#25664A; --d-green-soft:#E4EFE8; --d-amber:#B7791F; --d-amber-ink:#8F5E12; --d-red:#B3261E; --d-grey:#A3A7AE;
   /* old token names used by hub.css and home.css */
   --blue:var(--d-blue); --blue-ink:var(--action); --mint:var(--d-green); --mint-ink:var(--d-green-ink); --amber:var(--d-amber); --red:var(--d-red);
@@ -21,7 +21,7 @@
   --bg:#15171C; --surface:#1C1F25; --surface2:#23262D; --panel:#1C1F25; --panel2:#23262D;
   --line:#2C3038; --line2:#3A3F48;
   --ink:#ECEAE4; --muted:#A3A7AE; --dim:#878C94;
-  --action:#F08A4B; --action-hover:#F4A06E; --on-action:#15171C; --action-soft:#2A2018; --action-line:#5A3A24;
+  --action:#8FA8F0; --action-hover:#A9BCF4; --on-action:#15171C; --action-soft:#1E2433; --action-line:#36415E;
   --d-blue:#7FA6CF; --d-green:#6DBE95; --d-green-ink:#6DBE95; --d-green-soft:#1D2A23; --d-amber:#D9A441; --d-amber-ink:#D9A441; --d-red:#E2716A; --d-grey:#5C6169;
 }
 

@@ -4,7 +4,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="../shared/brand/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="../shared/brand/favicon-64.png">
 <link rel="apple-touch-icon" href="../shared/brand/apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="../shared/vendor/xlsx.full.min.js"></script>
 <script src="../shared/sheet-reader.js"></script>
 <script src="../shared/vendor/chart-4.4.1.umd.min.js"></script>
@@ -14,7 +14,7 @@
 <style>
 /* Sectional cut-off report: works with any company's mock test result sheet.
    Section columns are detected from headers like "Coding (20M)", "Coding (20)" or "Coding (20 Marks)". */
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#F7F5F0;--card:#fff;--ink:#1C1F26;--mut:#5E6470;--line:#E3E0D8;--pri:#C2410C;--dblue:#2F5D8A;--ok:#2E7D5B;--bad:#B3261E;--wn:#B7791F;--okbg:#E4EFE8;--okt:#256B4D;--wnt:#8A5A12;--badt:#B3261E;--badbg:#F6E3E1;--wnbg:#F7EEDC}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#F7F5F0;--card:#fff;--ink:#1C1F26;--mut:#5E6470;--line:#E3E0D8;--pri:#2D4FBF;--dblue:#2F5D8A;--ok:#2E7D5B;--bad:#B3261E;--wn:#B7791F;--okbg:#E4EFE8;--okt:#256B4D;--wnt:#8A5A12;--badt:#B3261E;--badbg:#F6E3E1;--wnbg:#F7EEDC}
 :root[data-theme="dark"]{--bg:#0F131B;--card:#171C27;--ink:#E9ECF3;--mut:#9AA3B6;--line:#2B3242;--pri:#8AA8FF;--ok:#4FD1A1;--bad:#FF7B86;--wn:#F0B550;--okbg:#12362D;--okt:#4FD1A1;--wnt:#F0B550;--badt:#FF7B86;--badbg:#44202A;--wnbg:#40320F}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -23,7 +23,7 @@ header{background:var(--card);color:var(--ink);border-bottom:1px solid var(--lin
 header .wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px}
 header b{font-size:17px;display:block;line-height:1.2}header small{color:var(--mut);font-size:12px}
 .home{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;font-size:13.5px;font-weight:600;white-space:nowrap}
-.home:hover{background:#FBEDE4;border-color:var(--pri)}
+.home:hover{background:#E7ECFA;border-color:var(--pri)}
 nav{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px;margin-left:auto}
 nav button{border:0;background:none;color:var(--mut);padding:7px 16px;border-radius:7px;font-family:inherit;font-weight:600;font-size:13px;cursor:pointer}
 nav button.on{background:var(--pri);color:#fff}
@@ -40,7 +40,7 @@ h1{font-size:21px;margin:0 0 2px}#ttl{outline:none;border-bottom:1px dashed tran
 .kp.ok{border-top:3px solid var(--ok)}.kp.bad{border-top:3px solid var(--bad)}.kp.wn{border-top:3px solid var(--wn)}.kp.pr{border-top:3px solid var(--ink)}
 .ins{border-left:5px solid var(--ok)}.ins ul{margin:6px 0 0;padding-left:18px}.ins li{margin:5px 0}
 .ch{position:relative;height:270px}
-.dz{display:block;border:2px dashed #EBC3A8;border-radius:10px;padding:20px;text-align:center;cursor:pointer;color:var(--mut);background:var(--card)}
+.dz{display:block;border:2px dashed #C5D0F0;border-radius:10px;padding:20px;text-align:center;cursor:pointer;color:var(--mut);background:var(--card)}
 .dz:hover{border-color:var(--pri);background:#F1EEE7}.dz input{display:none}.dz b{color:var(--ink);display:block;font-size:15px}
 .fmt{margin-top:10px;font-size:12.5px;color:var(--mut)}.fmt summary{cursor:pointer;color:var(--ink);font-weight:600}.fmt ul{margin:6px 0 0;padding-left:18px}
 .msg,.cut-err{color:var(--bad);font-weight:600;font-size:13.5px;margin-top:10px}.msg:empty,.cut-err:empty{display:none}#cfg input[aria-invalid=true]{border-color:var(--bad)}.ovh{font-size:11.5px;color:var(--mut)}
@@ -63,6 +63,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 <link rel="stylesheet" href="../shared/skin/drop.css">
 <link rel="stylesheet" href="../shared/skin/tool.css">
 <link rel="stylesheet" href="../shared/fx.css">
+<link rel="stylesheet" href="../shared/app.css">
 </head><body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>

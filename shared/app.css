@@ -1,0 +1,129 @@
+/* CodeTantra Reports: the CodeTantra app look, loaded last on every page.
+   IDEA    match the CodeTantra student app: warm cream paper with soft sun shapes in the corners, white
+           rounded cards, Inter type with heavy tight headlines, one orange headline word, and a blue main
+           action colour. Data colours (green pass, red fail, amber borderline, blue data) do not change.
+   MODES   the look is for light mode ([data-mode="light"], the default). Dark mode keeps its charcoal
+           surfaces and only takes the blue action colour. */
+
+/* ---------- tokens ---------- */
+[data-mode="light"]{
+  --app-bg:#FCF7F1; --app-card:#FFFFFF; --app-soft:#F7F1E9; --app-line:#ECE4DA; --app-line2:#DDD2C4;
+  --app-ink:#1E1A16; --app-muted:#6B5E52; --app-dim:#776A5C;
+  --app-blue:#2D4FBF; --app-blue-hover:#243F9C; --app-blue-soft:#E7ECFA; --app-blue-line:#C5D0F0; --app-blue-ink:#2A47AE;
+  --app-orange:#D46F0A; --app-date:#B4471C; --app-sun:#FBDDB8; --app-sun2:#FCE9D3;
+  --app-shadow:0 1px 2px rgba(80,50,20,.04),0 6px 18px -8px rgba(80,50,20,.10);
+  /* landing-page tokens (paper.css names) */
+  --bg:var(--app-bg); --surface:var(--app-card); --surface2:var(--app-soft); --panel:var(--app-card); --panel2:var(--app-soft);
+  --line:var(--app-line); --line2:var(--app-line2);
+  --ink:var(--app-ink); --muted:var(--app-muted); --dim:var(--app-dim);
+  --action:var(--app-blue); --action-hover:var(--app-blue-hover); --on-action:#FFFFFF; --action-soft:var(--app-blue-soft); --action-line:var(--app-blue-line);
+}
+[data-mode="dark"]{
+  --app-blue:#8FA8F0; --app-blue-hover:#A9BCF4; --app-blue-soft:#1E2433; --app-blue-line:#36415E; --app-blue-ink:#9DB3F5;
+  --action:var(--app-blue); --action-hover:var(--app-blue-hover); --on-action:#15171C; --action-soft:var(--app-blue-soft); --action-line:var(--app-blue-line);
+}
+
+/* ---------- page: cream paper with two soft suns ---------- */
+html[data-mode="light"]{background-color:var(--app-bg)!important}
+html[data-mode="light"] body{background:transparent!important;color:var(--app-ink)}
+/* a soft peach glow in the top-right and bottom-left corners, on a fixed layer behind the page */
+html[data-mode="light"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(circle at calc(100% + 40px) -40px,#F9D3A6 0,var(--app-sun) 150px,var(--app-sun2) 240px,rgba(252,233,211,0) 360px),
+    radial-gradient(circle at -60px calc(100% + 60px),var(--app-sun) 0,var(--app-sun2) 170px,rgba(252,233,211,0) 320px)}
+@media print{html[data-mode="light"] body::before{display:none}}
+/* one typeface everywhere, in both modes, as in the app (some tools set their old fonts inline) */
+html body,html body :where(*:not(code,kbd,pre,samp)){
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif!important}
+html[data-mode="light"] h1,html[data-mode="light"] h2,html[data-mode="light"] h3{font-family:Inter,"Segoe UI",system-ui,sans-serif!important;color:var(--app-ink)}
+html[data-mode="light"] h1{font-weight:800!important;letter-spacing:-.035em!important}
+html[data-mode="light"] h2{font-weight:700;letter-spacing:-.02em}
+html[data-mode="light"] ::selection{background:var(--app-blue-soft);color:var(--app-ink)}
+html[data-mode="light"] :focus-visible{outline-color:var(--app-blue)!important}
+
+/* ---------- site navigation: on the paper, current page as a soft blue tab ---------- */
+html[data-mode="light"] .hubnav{background:rgba(252,247,241,.8)!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom-color:transparent!important;color:var(--app-ink)}
+html[data-mode="light"] .hubnav a{color:var(--app-muted)!important}
+html[data-mode="light"] .hubnav a:hover{color:var(--app-ink)!important;background:var(--app-soft)!important}
+html[data-mode="light"] .hubnav a.hub-brand{color:var(--app-ink)!important;background:none!important}
+html[data-mode="light"] .hubnav a[aria-current="page"]{color:var(--app-blue-ink)!important;background:var(--app-blue-soft)!important;box-shadow:none!important}
+html[data-mode="light"] .hubnav button{background:var(--app-card)!important;border-color:var(--app-line)!important;color:var(--app-muted)!important;border-radius:10px!important}
+html[data-mode="light"] .hubnav button:hover{color:var(--app-ink)!important}
+html[data-mode="light"] .hubnav kbd{background:var(--app-soft)!important;border-color:var(--app-line)!important}
+[data-mode="dark"] .hubnav a[aria-current="page"]{color:var(--app-blue)!important}
+
+/* ---------- tool header bar ---------- */
+html[data-mode="light"] .ct-bar{background:transparent!important;border-bottom:1px solid var(--app-line)!important}
+html[data-mode="light"] .ct-back{background:var(--app-card)!important;border-color:var(--app-line)!important;border-radius:10px!important}
+html[data-mode="light"] .ct-back:hover{background:var(--app-soft)!important}
+html[data-mode="light"] .ct-th-ic,html[data-mode="light"] .ct-th-ic.c{background:var(--app-card)!important;border-color:var(--app-line)!important;border-radius:10px!important}
+html[data-mode="light"] .ct-th b{font-weight:700}
+html[data-mode="light"] .ct-th small{color:var(--app-muted)!important}
+html[data-mode="light"] .ct-cover-btn{background:var(--app-card)!important;box-shadow:inset 0 0 0 1px var(--app-line2)!important;border-radius:10px!important;color:var(--app-ink)!important}
+html[data-mode="light"] .ct-cover-btn:hover{background:var(--app-soft)!important}
+html[data-mode="light"] .ct-feat-row input:checked{background:var(--app-blue)!important}
+[data-mode="dark"] .ct-feat-row input:checked{background:var(--app-blue)!important}
+html[data-mode="light"] .ct-feat-pop{border-radius:14px!important;border-color:var(--app-line)!important;box-shadow:0 18px 40px -12px rgba(80,50,20,.25)!important}
+html[data-mode="light"] .ct-foot{border-top-color:var(--app-line)!important;background:transparent}
+
+/* ---------- drop zone ---------- */
+html[data-mode="light"] .ct-drop{background:var(--app-card)!important;border-color:var(--app-line2)!important;border-radius:16px!important}
+html[data-mode="light"] .ct-drop:hover{border-color:var(--app-blue)!important}
+html[data-mode="light"] .ct-drop .ct-drop-ic{background:var(--app-soft)!important;border-color:var(--app-line)!important;border-radius:12px!important}
+html[data-mode="light"] .ct-drop .ct-drop-s u{color:var(--app-blue)!important}
+html[data-mode="light"] .ct-drop .ct-drop-fmt i{background:var(--app-soft)!important;border-color:var(--app-line)!important}
+html[data-mode="light"] .ct-drop:focus-within,html[data-mode="light"] .ct-drop:focus-visible{outline-color:var(--app-blue)!important}
+[data-mode="dark"] .ct-drop:hover{border-color:var(--app-blue)!important}
+[data-mode="dark"] .ct-drop .ct-drop-s u{color:var(--app-blue)!important}
+
+/* ---------- landing pages ---------- */
+html[data-mode="light"] .hx h1 .warm{color:var(--app-orange)!important}
+html[data-mode="light"] .kicker{background:var(--app-card);border-color:var(--app-line);border-radius:10px}
+html[data-mode="light"] .btn{border-radius:10px!important}
+html[data-mode="light"] .tile,html[data-mode="light"] .tool,html[data-mode="light"] .panel,html[data-mode="light"] .tl .st,
+html[data-mode="light"] .cta,html[data-mode="light"] .ticker,html[data-mode="light"] .steps,html[data-mode="light"] .sd,
+html[data-mode="light"] .fc,html[data-mode="light"] .fc2,html[data-mode="light"] .orbit .xl{border-radius:14px!important;box-shadow:var(--app-shadow)!important;border-color:var(--app-line)!important}
+html[data-mode="light"] .tile:hover,html[data-mode="light"] .tool:hover{border-color:var(--app-line2)!important}
+html[data-mode="light"] .icon,html[data-mode="light"] .tool .icon{background:var(--app-soft);border-color:var(--app-line);border-radius:12px}
+html[data-mode="light"] .chip{background:var(--app-card);border-radius:10px}
+
+/* ---------- Single test report ---------- */
+[data-mode="light"]{
+  --ink2:var(--app-muted); --paper:var(--app-bg); --card:var(--app-card); --accent:var(--app-blue); --accent-ink:#FFFFFF; --track:#E8E1D7;
+}
+[data-mode="dark"]{--accent:var(--app-blue); --accent-ink:#15171C}
+html[data-mode="light"] .panel,html[data-mode="light"] .sec,html[data-mode="light"] .hero,html[data-mode="light"] .kpi{
+  background:var(--app-card)!important;border:1px solid var(--app-line)!important;border-radius:14px!important;box-shadow:var(--app-shadow)!important}
+html[data-mode="light"] .kpi .l::before{content:"";display:none;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+html[data-mode="light"] .kpi.good .l::before{display:inline-block;background:#2E7D5B}
+html[data-mode="light"] .kpi.bad .l::before{display:inline-block;background:#B3261E}
+html[data-mode="light"] .kpi.warn .l::before{display:inline-block;background:#B7791F}
+html[data-mode="light"] .kpi .l{color:var(--app-muted)}
+html[data-mode="light"] .kpi .v{font-weight:800;letter-spacing:-.03em}
+html[data-mode="light"] .file-row{background:var(--app-soft);border-color:var(--app-line)!important;border-radius:12px!important}
+html[data-mode="light"] .titleblock p{color:var(--app-date)!important;font-weight:500}
+html[data-mode="light"] label.f input[type=text],html[data-mode="light"] label.f input[type=number],html[data-mode="light"] label.f input[type=date],
+html[data-mode="light"] label.f select,html[data-mode="light"] .field{background:var(--app-card)!important;border-color:var(--app-line2)!important;border-radius:10px!important}
+html[data-mode="light"] .btn{border-radius:10px!important}
+html[data-mode="light"] .linkbtn{color:var(--app-blue)!important}
+html[data-mode="light"] .tablewrap{border-radius:12px}
+html[data-mode="light"] .landing h1{font-size:clamp(34px,5vw,52px)}
+
+/* ---------- Group-wise, Section-wise, Sectional cut-off, Course insights ---------- */
+html[data-mode="light"]{
+  --surface:var(--app-card); --rule:var(--app-line); --soft:var(--app-soft); --mut:var(--app-muted);
+  --cip-shell:transparent; --cip-bg:var(--app-bg); --cip-line:var(--app-line2); --cip-line2:var(--app-line);
+  --cip-paper-shadow:0 0 0 1px var(--app-line),0 6px 18px -8px rgba(80,50,20,.10);
+}
+/* cards */
+html[data-mode="light"] :is(.tg .panel,section.blk,.kpi,.empty,.settings,.card,.cip-card,.cip-page){border-radius:14px!important}
+html[data-mode="light"] :is(section.blk,.settings,.card,.cip-card,.empty){border-color:var(--app-line)!important;box-shadow:var(--app-shadow)!important;background-color:var(--app-card)}
+html[data-mode="light"] .cip-card{border:1px solid var(--app-line)!important}
+/* fields */
+html[data-mode="light"] :is(input[type=text],input[type=number],input[type=date],input[type=search],input:not([type]),select,textarea):not(.ct-feat-row input){
+  border-color:var(--app-line2)!important;border-radius:10px!important;background-color:var(--app-card)}
+/* buttons and the cut-off mode switch: rounded like the app */
+html[data-mode="light"] :is(.btn,.pb,.cip-btn,.link-btn.box,.tabs button){border-radius:10px!important}
+html[data-mode="light"] nav#modes{border-radius:10px!important;background:var(--app-card)!important;border-color:var(--app-line)!important}
+html[data-mode="light"] nav#modes button{border-radius:8px!important}
+html[data-mode="light"] nav#modes button.on{background:var(--app-blue-soft)!important;color:var(--app-blue-ink)!important}

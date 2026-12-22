@@ -986,7 +986,7 @@ export default function CourseInsightsApp() {
     const escapedCollege = cleanCollege.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const docTitle = cleanCollege ? `${escapedCollege} · Course Progress Report` : "Course Progress Report";
     const faviconHref = collegeLogo || "data:image/svg+xml," + encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="${NAVY}"/><circle cx="50" cy="50" r="24" fill="#C2410C"/></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="18" fill="${NAVY}"/><circle cx="50" cy="50" r="24" fill="#2D4FBF"/></svg>`
     );
     const doc = `<!DOCTYPE html>
 <html>
@@ -1005,7 +1005,7 @@ export default function CourseInsightsApp() {
   table.cip-table td { padding: 8px 10px; border-bottom: 1px solid ${PAPER_LINE}; }
   table.cip-table tr:last-child td { border-bottom: none; }
   .print-bar { position: sticky; top: 0; display: flex; justify-content: flex-end; padding: 10px 0 18px; background: ${PAPER}; z-index: 10; }
-  .print-btn { background: #C2410C; color: #FFFFFF; font-weight: 600; font-size: 14px; border: none;
+  .print-btn { background: #2D4FBF; color: #FFFFFF; font-weight: 600; font-size: 14px; border: none;
     padding: 10px 20px; border-radius: 4px; cursor: pointer; font-family: 'Inter', sans-serif; }
   /* Let cards flow and pack naturally onto pages — only keep a single card from
      splitting across a page boundary. No forced page-before, so the print engine

@@ -19,7 +19,7 @@
   border:1px solid #3A3F48!important;background:#23262D!important;color:#ECEAE4!important;
   font:600 13px/1 Inter,system-ui,sans-serif!important;text-decoration:none!important;white-space:nowrap;transition:background .2s,border-color .2s,color .2s}
 .ct-back:hover{background:#2C3038!important;border-color:#4A505A!important;color:#ECEAE4!important}
-.ct-back:focus-visible{outline:2px solid #F08A4B!important;outline-offset:2px}
+.ct-back:focus-visible{outline:2px solid #8FA8F0!important;outline-offset:2px}
 .ct-back svg{flex:none}
 
 .ct-th{display:flex;align-items:center;gap:12px;min-width:0}

@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="../shared/brand/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="../shared/vendor/xlsx.full.min.js"></script>
 <script src="../shared/sheet-reader.js"></script>
 <script src="../shared/vendor/chart-4.4.1.umd.min.js"></script>
@@ -21,11 +21,11 @@
 <style>
 :root{
   --bg:#F7F5F0; --surface:#FFFFFF; --ink:#1C1F26; --muted:#5E6470; --rule:#E3E0D8;
-  --primary:#C2410C; --on-primary:#FFFFFF; --primary-soft:#FBEDE4; --focus:#EBC3A8;
+  --primary:#2D4FBF; --on-primary:#FFFFFF; --primary-soft:#E7ECFA; --focus:#C5D0F0;
   --c1:#2F5D8A; --c2:#2E7D5B; --c3:#B7791F; --c4:#B3261E; --c5:#4F7C82; --c6:#8A8F98;
   --b-ex:#2E7D5B; --b-good:#7FB59A; --b-avg:#B7791F; --b-low:#B3261E;
-  --serif:'Instrument Sans','Segoe UI',system-ui,-apple-system,sans-serif;
-  --sans:'Instrument Sans','Segoe UI',system-ui,-apple-system,sans-serif;
+  --serif:Inter,'Segoe UI',system-ui,-apple-system,sans-serif;
+  --sans:Inter,'Segoe UI',system-ui,-apple-system,sans-serif;
   --radius:10px;
   color-scheme:light;
   box-sizing:border-box;
@@ -70,7 +70,7 @@ button,input,select{font:inherit;color:inherit}
 .intro{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:64px;align-items:center;padding-top:56px;padding-bottom:72px}
 .intro h1{font-size:34px;max-width:15em}
 .lede{font-size:16px;color:var(--muted);margin-top:12px;max-width:34em}
-.drop{margin-top:26px;border:2px dashed #EBC3A8;border-radius:14px;background:var(--surface);padding:44px 36px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;cursor:pointer;transition:border-color .15s,background .15s}
+.drop{margin-top:26px;border:2px dashed #C5D0F0;border-radius:14px;background:var(--surface);padding:44px 36px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;cursor:pointer;transition:border-color .15s,background .15s}
 .drop:hover,.drop.over{border-color:var(--primary);background:var(--primary-soft)}
 .drop strong{font-size:20px;font-weight:700}
 .drop .sub{color:var(--muted);font-size:14px}
@@ -205,6 +205,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
 <link rel="stylesheet" href="../shared/skin/drop.css">
 <link rel="stylesheet" href="../shared/skin/tool.css">
 <link rel="stylesheet" href="../shared/fx.css">
+<link rel="stylesheet" href="../shared/app.css">
 </head>
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
@@ -973,7 +974,7 @@ function screenPal(){
   const dark=s.colorScheme.includes('dark')&&!s.colorScheme.includes('light dark');
   return {dark,ink:g('--ink'),muted:g('--muted'),rule:g('--rule'),c:[1,2,3,4,5,6].map(i=>g('--c'+i)),
     b:{ex:g('--b-ex'),good:g('--b-good'),avg:g('--b-avg'),low:g('--b-low')},
-    font:"'Instrument Sans','Segoe UI',system-ui,-apple-system,sans-serif"};
+    font:"Inter,'Segoe UI',system-ui,-apple-system,sans-serif"};
 }
 
 /* ---------- charts ---------- */

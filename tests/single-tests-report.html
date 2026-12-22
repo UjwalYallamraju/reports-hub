@@ -11,23 +11,23 @@
 <link rel="apple-touch-icon" href="../shared/brand/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{
   --ink:#1C1F26; --ink2:#5E6470; --muted:#686D76; --paper:#F7F5F0; --card:#FFFFFF; --line:#E3E0D8;
-  --pass:#2E7D5B; --pass2:#7FB59A; --amber:#B7791F; --fail:#B3261E; --accent:#C2410C; --data:#2F5D8A; --track:#D6D2C8; --accent-ink:#FFFFFF;
+  --pass:#2E7D5B; --pass2:#7FB59A; --amber:#B7791F; --fail:#B3261E; --accent:#2D4FBF; --data:#2F5D8A; --track:#D6D2C8; --accent-ink:#FFFFFF;
   --radius:10px;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font-family:"Instrument Sans","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--paper);color:var(--ink);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
-:focus-visible{outline:3px solid #EBC3A8;outline-offset:2px}
+:focus-visible{outline:3px solid #C5D0F0;outline-offset:2px}
 .top{background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .brand{font-weight:700;font-size:18px;letter-spacing:.2px}
 .top-left{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .home{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;white-space:nowrap}
-.home:hover{background:#FBEDE4;border-color:var(--accent)}
+.home:hover{background:#E7ECFA;border-color:var(--accent)}
 .tag{color:#5E6470;font-size:13px}
 main{max-width:1240px;margin:0 auto;padding:28px}
 
@@ -35,12 +35,12 @@ main{max-width:1240px;margin:0 auto;padding:28px}
 .landing{max-width:760px;margin:40px auto 0}
 .landing h1{font-size:34px;line-height:1.15;margin:0 0 12px;font-weight:700;letter-spacing:-.4px}
 .landing p.sub{color:var(--ink2);margin:0 0 26px;font-size:16px;max-width:60ch}
-.drop{display:flex;flex-direction:column;gap:6px;align-items:flex-start;justify-content:center;border:2px dashed #EBC3A8;border-radius:14px;background:#fff;padding:44px 36px;cursor:pointer;transition:background .15s,border-color .15s}
-.drop:hover,.drop.over{background:#FBEDE4;border-color:var(--accent)}
+.drop{display:flex;flex-direction:column;gap:6px;align-items:flex-start;justify-content:center;border:2px dashed #C5D0F0;border-radius:14px;background:#fff;padding:44px 36px;cursor:pointer;transition:background .15s,border-color .15s}
+.drop:hover,.drop.over{background:#E7ECFA;border-color:var(--accent)}
 .drop strong{font-size:20px}
 .drop span{color:var(--ink2)}
 .drop input{position:absolute;opacity:0;width:1px;height:1px}
-.drop:focus-within{outline:3px solid #EBC3A8;outline-offset:2px}
+.drop:focus-within{outline:3px solid #C5D0F0;outline-offset:2px}
 .needs{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:8px;color:var(--ink2);font-size:14px}
 .needs b{color:var(--ink)}
 .err{margin-top:16px;color:#9E2A23;background:#F6E3E1;border:1px solid #E8BDB9;border-radius:8px;padding:10px 14px;display:none}
@@ -65,7 +65,7 @@ aside{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
 .start-over{display:block;margin-top:10px;padding:4px 0;color:var(--ink2);font-weight:500}
 .add-file{display:block;position:relative;font-size:13px;color:var(--accent);font-weight:600;cursor:pointer;margin-top:4px}
 .add-file input{position:absolute;opacity:0;width:1px;height:1px}
-.add-file:focus-within{outline:3px solid #EBC3A8;outline-offset:2px}
+.add-file:focus-within{outline:3px solid #C5D0F0;outline-offset:2px}
 label.f{display:block;font-size:13px;color:var(--ink2);margin-bottom:10px;font-weight:500}
 label.f input[type=text],label.f input[type=number],label.f input[type=date],label.f select,.field{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #D6D2C8;border-radius:8px;background:#fff;font-size:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -75,7 +75,7 @@ label.f input[type=text],label.f input[type=number],label.f input[type=date],lab
 .btn{display:block;width:100%;padding:11px 14px;border-radius:9px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font-weight:600;cursor:pointer;text-align:center}
 .btn:hover{filter:brightness(1.08)}
 .btn.alt{background:#fff;color:var(--accent)}
-.btn.alt:hover{background:#FBEDE4;filter:none}
+.btn.alt:hover{background:#E7ECFA;filter:none}
 .btn[disabled]{opacity:.6;cursor:progress}
 .stack{display:grid;gap:10px}
 .hint{font-size:12.5px;color:var(--muted);margin:2px 0 0}
@@ -147,6 +147,7 @@ tr:hover td{background:#F1EEE7}
 <link rel="stylesheet" href="../shared/skin/drop.css">
 <link rel="stylesheet" href="../shared/skin/tool.css">
 <link rel="stylesheet" href="../shared/fx.css">
+<link rel="stylesheet" href="../shared/app.css">
 </head>
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>

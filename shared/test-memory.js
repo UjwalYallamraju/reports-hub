@@ -25,12 +25,12 @@
     st.textContent =
       '.ct-remembered{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0;padding:8px 12px;border:1px solid #E3E0D8;' +
       'border-left:3px solid #1C1F26;border-radius:4px;font-size:13px;line-height:1.45;color:#5E6470;background:transparent}' +
-      '.ct-remembered button{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#C2410C;cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
-      '.ct-remembered button:hover{color:#A8380A}' +
+      '.ct-remembered button{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#2D4FBF;cursor:pointer;text-decoration:underline;text-underline-offset:2px}' +
+      '.ct-remembered button:hover{color:#243F9C}' +
       '.ct-remembered button:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:2px}' +
       'html[data-mode="dark"] .ct-remembered{border-color:#2C3038;border-left-color:#ECEAE4;color:#A3A7AE}' +
-      'html[data-mode="dark"] .ct-remembered button{color:#F08A4B}' +
-      'html[data-mode="dark"] .ct-remembered button:hover{color:#F4A06E}';
+      'html[data-mode="dark"] .ct-remembered button{color:#8FA8F0}' +
+      'html[data-mode="dark"] .ct-remembered button:hover{color:#A9BCF4}';
     document.head.appendChild(st);
   }
 
