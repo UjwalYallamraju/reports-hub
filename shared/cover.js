@@ -18,7 +18,7 @@
   var here = D ? D.here : '';
   if (!here) return;
   var base = D.base;
-  var PDFLIB_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+  var PDFLIB_URL = base + 'shared/vendor/pdf-lib-1.17.1.min.js';
   var TOOL_NAME = {single: 'Single test report', group: 'Group-wise tests report', section: 'Section-wise test analysis', cutoff: 'Sectional cut-off report', course: 'Course progress insights'}[here];
 
   /* ===================== settings ===================== */

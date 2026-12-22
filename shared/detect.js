@@ -68,7 +68,7 @@
     if (window.XLSX) return Promise.resolve(window.XLSX);
     if (!xlsxLoading) xlsxLoading = new Promise(function (ok, no) {
       var s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      s.src = base + 'shared/vendor/xlsx.full.min.js';
       s.onload = function () { window.XLSX ? ok(window.XLSX) : no(new Error('XLSX missing')); };
       s.onerror = function () { xlsxLoading = null; no(new Error('XLSX failed to load')); };
       document.head.appendChild(s);
