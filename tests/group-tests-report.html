@@ -205,6 +205,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
 </head>
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
+<script src="../shared/profile.js"></script>
 
 <header class="topbar ct-bar">
   <div class="wrap">
@@ -835,11 +836,13 @@ const state={ds:null,fileName:'',opts:{group:'all',pass:50,absentZero:true},
   limit:25,sort:{key:'rank',dir:1},q:''};
 
 /* ---------- remembered between visits (this browser only) ---------- */
-const MEM={org:'ctr.group.org',by:'ctr.group.by',logo:'ctr.group.logo'};
-const memGet=k=>{try{return localStorage.getItem(MEM[k])||'';}catch(e){return '';}};
-const memSet=(k,v)=>{try{v?localStorage.setItem(MEM[k],v):localStorage.removeItem(MEM[k]);}catch(e){/* storage full or blocked: not remembered */}};
+// College, Prepared by and the logo belong to the college profile every tool shares (shared/profile.js).
+const PROF=window.CTProfile,PMAP={org:'collegeName',by:'preparedBy',logo:'collegeLogo'};
+const memGet=k=>PROF?(PROF.get()[PMAP[k]]||''):'';
+const memSet=(k,v)=>{if(PROF)PROF.set({[PMAP[k]]:v});};
 state.cfg.institution=memGet('org');state.cfg.preparedBy=memGet('by');
-try{const l=memGet('logo');if(l)state.cfg.logo=JSON.parse(l);}catch(e){state.cfg.logo=null;}
+// the profile keeps the logo as an image address; the PDF also needs its size
+const logoFromUrl=url=>new Promise(res=>{if(!url)return res(null);const im=new Image();im.onload=()=>res({url,w:im.naturalWidth||1,h:im.naturalHeight||1});im.onerror=()=>res(null);im.src=url;});
 
 /* ---------- toast ---------- */
 let toastTimer;
@@ -1171,9 +1174,10 @@ function readLogo(file){
     fr.readAsDataURL(file);
   });
 }
-function setLogo(logo){
+// save=false only shows the logo (start-up); otherwise it is also saved to the shared profile
+function setLogo(logo,save=true){
   state.cfg.logo=logo;
-  memSet('logo',logo?JSON.stringify(logo):'');
+  if(save)memSet('logo',logo?logo.url:'');
   const rl=$('#rpLogo');if(rl){rl.src=logo?logo.url:'';rl.hidden=!logo;}
   const th=$('#logoThumb');if(th){th.src=logo?logo.url:'';th.hidden=!logo;}
   const cl=$('#btnLogoClear');if(cl)cl.hidden=!logo;
@@ -1227,7 +1231,13 @@ async function downloadXlsx(){
 /* ---------- events ---------- */
 function init(){
   const drop=$('#drop'),file=$('#file');
-  $('#fOrg').value=state.cfg.institution;$('#fBy').value=state.cfg.preparedBy;setLogo(state.cfg.logo);
+  $('#fOrg').value=state.cfg.institution;$('#fBy').value=state.cfg.preparedBy;setLogo(state.cfg.logo,false);
+  logoFromUrl(memGet('logo')).then(l=>{if(l&&!state.cfg.logo)setLogo(l,false);});
+  // a change made in another tool, the cover drawer or another tab
+  if(PROF)PROF.on(p=>{
+    [['fOrg','collegeName'],['fBy','preparedBy']].forEach(([id,k])=>{const f=$('#'+id),v=p[k]||'';if(f&&f.value.trim()!==v&&document.activeElement!==f){f.value=v;f.dispatchEvent(new Event('input',{bubbles:true}));}});
+    const u=p.collegeLogo||'';if(u!==(state.cfg.logo?state.cfg.logo.url:''))logoFromUrl(u).then(l=>setLogo(l,false));
+  });
   drop.addEventListener('click',pickFile);
   drop.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickFile();}});
   ['dragenter','dragover'].forEach(t=>window.addEventListener(t,e=>{e.preventDefault();if(!state.ds)drop.classList.add('over');}));

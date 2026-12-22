@@ -3,3 +3,8 @@ node_modules/
 
 # stray screenshots from local testing
 /*.png
+
+# Python caches from running the site checks
+__pycache__/
+*.pyc
+.pytest_cache/

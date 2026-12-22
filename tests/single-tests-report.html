@@ -149,6 +149,7 @@ tr:hover td{background:#F1EEE7}
 </head>
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
+<script src="../shared/profile.js"></script>
 <header class="top ct-bar">
   <div class="top-left">
     <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4"/></svg></span><div class="ct-th-t"><b>Single test report</b><small>Attempted and Not Attempted files from one test</small></div></div>
@@ -206,10 +207,18 @@ const state = {
 };
 
 /* ------------------------------------------------------------------ remembered details (this browser only) */
-const REMEMBER = ['college', 'preparedBy'];
-const memKey = k => 'ctr.single.' + k;
-try { REMEMBER.forEach(k => { const v = localStorage.getItem(memKey(k)); if (v) state.meta[k] = v; }); } catch (e) { /* storage unavailable */ }
-const remember = (k, v) => { if (!REMEMBER.includes(k)) return; try { v ? localStorage.setItem(memKey(k), v) : localStorage.removeItem(memKey(k)); } catch (e) {} };
+// College name and Prepared by belong to the college profile every tool shares (shared/profile.js):
+// typing them here fills them in for the other tools, and a change made elsewhere shows up here.
+const PROF = window.CTProfile, PROFILE_OF = {college: 'collegeName', preparedBy: 'preparedBy'};
+if (PROF) { const p = PROF.get(); for (const k in PROFILE_OF) if (p[PROFILE_OF[k]]) state.meta[k] = p[PROFILE_OF[k]]; }
+const remember = (k, v) => { if (PROF && k in PROFILE_OF) PROF.set({[PROFILE_OF[k]]: v}); };
+if (PROF) PROF.on(p => {
+  for (const k in PROFILE_OF) {
+    const v = p[PROFILE_OF[k]] || '', f = document.getElementById('m-' + k);
+    if ((state.meta[k] || '').trim() === v || (f && document.activeElement === f)) continue;
+    if (f) { f.value = v; f.dispatchEvent(new Event('input', {bubbles: true})); } else state.meta[k] = v;
+  }
+});
 
 /* ------------------------------------------------------------------ xlsx reader (no dependencies) */
 const utf8 = u8 => new TextDecoder('utf-8').decode(u8);

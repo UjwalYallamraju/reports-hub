@@ -515,12 +515,20 @@ export default function CourseInsightsApp() {
   // longest part of the report. They always show on screen, but only go into the
   // PDF / HTML export when this is ticked, so a summary-only submission stays short.
   const [includeStudentData, setIncludeStudentData] = useState(false);
-  // College name and logo are remembered in this browser (ctr.course.org / ctr.course.logo).
-  const stored = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
-  const [collegeName, setCollegeName] = useState(() => stored("ctr.course.org"));
-  const [collegeLogo, setCollegeLogo] = useState(() => stored("ctr.course.logo")); // data URL, embeds directly so the exported HTML has no external file dependency
-  useEffect(() => { try { const v = collegeName.trim(); v ? localStorage.setItem("ctr.course.org", v) : localStorage.removeItem("ctr.course.org"); } catch (e) {} }, [collegeName]);
-  useEffect(() => { try { collegeLogo ? localStorage.setItem("ctr.course.logo", collegeLogo) : localStorage.removeItem("ctr.course.logo"); } catch (e) {} }, [collegeLogo]);
+  // College name and logo belong to the college profile every tool shares (shared/profile.js, loaded by
+  // index.html): typing them here fills them in for the other tools, and changes made elsewhere show up here.
+  const PROF = typeof window !== "undefined" ? window.CTProfile : null;
+  const [collegeName, setCollegeName] = useState(() => (PROF && PROF.get().collegeName) || "");
+  const [collegeLogo, setCollegeLogo] = useState(() => (PROF && PROF.get().collegeLogo) || ""); // data URL, embeds directly so the exported HTML has no external file dependency
+  useEffect(() => { if (PROF) PROF.set({ collegeName: collegeName.trim() }); }, [collegeName]);
+  useEffect(() => { if (PROF) PROF.set({ collegeLogo }); }, [collegeLogo]);
+  useEffect(() => {
+    if (!PROF) return;
+    PROF.on((p) => {
+      setCollegeName((cur) => (cur.trim() === (p.collegeName || "") ? cur : p.collegeName || ""));
+      setCollegeLogo((cur) => (cur === (p.collegeLogo || "") ? cur : p.collegeLogo || ""));
+    });
+  }, []);
   // What is typed in the four threshold boxes. Applied only when all four are valid
   // (0 <= at risk < good < excellent <= 100, course 0-100); otherwise the last valid values stay.
   const [draft, setDraft] = useState({ risk: "40", good: "70", exc: "90", course: "50" });

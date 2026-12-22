@@ -25,7 +25,13 @@
   var ID_KEY = 'ctr.cover.id', TOOL_KEY = 'ctr.cover.' + here;
   var load = function (k) { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } };
   var save = function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
-  var ident = load(ID_KEY);                       // collegeName, collegeSub, collegeLogo, preparedBy
+  // collegeName, collegeSub, collegeLogo, preparedBy: the college profile every tool shares (shared/profile.js)
+  var PROF = window.CTProfile || null;
+  var ident = PROF ? PROF.get() : load(ID_KEY);
+  var saveIdent = function (patch) {
+    if (PROF) PROF.set(patch);
+    else { for (var k in patch) { if (patch[k]) ident[k] = patch[k]; else delete ident[k]; } save(ID_KEY, ident); }
+  };
   var toolS = load(TOOL_KEY);                     // enabled, kicker, companyLogo
   if (toolS.enabled === undefined) toolS.enabled = true;
   var report = {sig: '', o: {}};                  // per-report edits: title, subtitle, line, g0..g2, cutoffs, date
@@ -563,7 +569,7 @@
     dlg.querySelector('.ccd-bg').onclick = close; dlg.querySelector('.ccd-x').onclick = close; dlg.querySelector('[data-done]').onclick = close;
     dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     dlg.querySelector('[data-reset]').onclick = function () {
-      report.o = {}; delete toolS.kicker; delete ident.collegeSub; save(TOOL_KEY, toolS); fill(); preview();
+      report.o = {}; delete toolS.kicker; delete ident.collegeSub; saveIdent({collegeSub: ''}); save(TOOL_KEY, toolS); fill(); preview();
     };
     dlg.addEventListener('input', function (e) {
       var k = e.target.getAttribute('data-k'); if (!k) return;
@@ -585,10 +591,15 @@
   function setField(k, v) {
     if (k === 'enabled') { toolS.enabled = !!v; save(TOOL_KEY, toolS); setBtn(); return; }
     var t = kind(k);
-    if (/id/.test(t)) { ident[k] = v; save(ID_KEY, ident); }
+    if (/id/.test(t)) { ident[k] = v; var o = {}; o[k] = v; saveIdent(o); }
     else if (/tool/.test(t)) { toolS[k] = v; save(TOOL_KEY, toolS); }
     else report.o[k] = v;
   }
+  // the profile changed in the tool's own boxes or another tab: show it, unless the drawer is being typed in
+  if (PROF) PROF.on(function (p) {
+    ident = p;
+    if (dlg && dlg.classList.contains('on') && !dlg.contains(document.activeElement)) { fill(); preview(); }
+  });
   function fill() {
     var c = content() || {};
     dlg.querySelector('[data-k="enabled"]').checked = !!toolS.enabled;

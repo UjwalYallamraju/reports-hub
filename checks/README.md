@@ -10,6 +10,7 @@ Automatic checks for the five tools and the landing pages. They run on GitHub af
 | `test_pages.py` | Every page opens without script errors, light and dark; no code is loaded from other sites; a clear notice appears if a library fails to load. |
 | `test_reports.py` | Each tool's sample file gives the same headline numbers as before; PDF downloads have a cover page and readable text; Excel downloads open. |
 | `test_data.py` | Names containing HTML are shown as text, never run; Member Ids keep leading zeros; a 5,000-student class loads and its Excel file has every student. |
+| `test_profile.py` | The college profile: old per-tool settings carried over, one tool fills the others (also live in another tab), the cover page uses it, the cut-off company name stays separate. |
 | `test_design.py` | On the rendered pages: no em dashes or emoji, no purple, no pill-shaped buttons. |
 
 The expected numbers in `test_reports.py` come from the files in `shared/samples/`. If you change how a

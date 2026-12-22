@@ -147,6 +147,7 @@ svg .cnt{fill:var(--ink);font-weight:600}
 </head>
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
+<script src="../shared/profile.js"></script>
 <div class="bar ct-bar">
   <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div class="ct-th-t"><b>Section-wise test analysis</b><small>Sections, groups, findings and a PDF</small></div></div>
   <div class="bar-acts"><button class="btn ghost" id="xlsxBtn" disabled>Download Excel</button><button class="btn primary" id="pdfBtn" disabled>Download complete PDF</button></div>
@@ -964,9 +965,13 @@ fileIn.addEventListener('change', () => { loadFile(fileIn.files[0]); fileIn.valu
 $('drop').addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
 $('replace').addEventListener('click', () => { const i = document.createElement('input'); i.type='file'; i.accept='.xlsx,.xls,.csv'; i.onchange = () => loadFile(i.files[0]); i.click(); });
 ['mTitle','mTest','mOrg','mDate','mTop'].forEach(id => $(id).addEventListener('input', () => state.data && render()));
-const ORG_KEY = 'ctr.section.org';
-try { const o = localStorage.getItem(ORG_KEY); if (o) $('mOrg').value = o; } catch (e) { /* storage unavailable */ }
-$('mOrg').addEventListener('input', () => { try { const v = $('mOrg').value.trim(); v ? localStorage.setItem(ORG_KEY, v) : localStorage.removeItem(ORG_KEY); } catch (e) {} });
+// "Organisation / prepared by" is the Prepared by line of the college profile every tool shares (shared/profile.js).
+const PROF = window.CTProfile;
+if (PROF) {
+  const v0 = PROF.get().preparedBy; if (v0) $('mOrg').value = v0;
+  $('mOrg').addEventListener('input', () => PROF.set({preparedBy: $('mOrg').value.trim()}));
+  PROF.on(p => { const f = $('mOrg'), v = p.preparedBy || ''; if (f.value.trim() !== v && document.activeElement !== f) { f.value = v; f.dispatchEvent(new Event('input')); } });
+}
 // The three marks must stay in order: 0 <= Average from < pass cut-off < Advanced from <= total marks.
 // A value that breaks the order is not applied; the box is marked and the hint says why.
 function setMarks(){
