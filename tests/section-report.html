@@ -148,6 +148,7 @@ svg .cnt{fill:var(--ink);font-weight:600}
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
+<script src="../shared/test-memory.js"></script>
 <div class="bar ct-bar">
   <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div class="ct-th-t"><b>Section-wise test analysis</b><small>Sections, groups, findings and a PDF</small></div></div>
   <div class="bar-acts"><button class="btn ghost" id="xlsxBtn" disabled>Download Excel</button><button class="btn primary" id="pdfBtn" disabled>Download complete PDF</button></div>
@@ -953,6 +954,7 @@ async function loadFile(f){
     $('mCut').value = data.cutoff; $('mAdv').value = data.adv; $('mAvg').value = data.avgMin;
     ['mCut','mAdv','mAvg'].forEach(id => $(id).removeAttribute('aria-invalid')); $('cutErr').textContent = '';
     $('cutHint').textContent = `Defaults: cut-off ${fmt(data.cutoff)} (50% of total marks), Advanced from ${fmt(data.adv)} (75%), Average from ${fmt(data.avgMin)} (30%). Below that is Needs focus. All three can be changed.` + (data.sheetCut!==null ? ` The sheet's own Passed column used ${fmt(data.sheetCut)}.` : '');
+    restoreTest(f.name);
     $('intro').style.display = 'none'; $('settings').style.display = 'block'; $('report').style.display = 'block';
     render(); $('pdfBtn').disabled = false; $('xlsxBtn').disabled = false;
     window.scrollTo({top:0});
@@ -974,6 +976,35 @@ if (PROF) {
 }
 // The three marks must stay in order: 0 <= Average from < pass cut-off < Advanced from <= total marks.
 // A value that breaks the order is not applied; the box is marked and the hint says why.
+// Settings chosen for this test file last time (shared/test-memory.js): the three marks and the
+// sectional cut-offs. Saved only once someone changes one of them.
+function rememberTest(){
+  const d = state.data; if (!d || !window.CTTestMemory) return;
+  CTTestMemory.put('section', state.memId, {cut: d.cutoffUsed, adv: d.adv, avg: d.avgMin, secCutOn: d.secCutOn, secRule: d.secRule, secCuts: d.secCuts.slice()});
+  const n = document.querySelector('#settings .ct-remembered'); if (n) n.remove();
+}
+function restoreTest(fileName){
+  const d = state.data; state.memId = fileName.toLowerCase();
+  const old = document.querySelector('#settings .ct-remembered'); if (old) old.remove();
+  const v = window.CTTestMemory && CTTestMemory.get('section', state.memId), T = d.totalMax;
+  if (!v || !(v.avg >= 0 && v.avg < v.cut && v.cut < v.adv && v.adv <= T)) return;
+  const def = {cut: d.cutoffUsed, adv: d.adv, avg: d.avgMin, secCuts: d.secCuts.slice()};
+  d.cutoffUsed = v.cut; d.adv = v.adv; d.avgMin = v.avg;
+  $('mCut').value = v.cut; $('mAdv').value = v.adv; $('mAvg').value = v.avg;
+  const secOk = Array.isArray(v.secCuts) && v.secCuts.length === d.sections.length && v.secCuts.every((x,i) => x >= 0 && x <= d.sections[i].max);
+  if (secOk) {
+    d.secCuts = v.secCuts.slice(); d.secCutOn = !!v.secCutOn; d.secRule = v.secRule === 'sectional' ? 'sectional' : 'both';
+    $('oSecCut').checked = d.secCutOn; $('mRule').value = d.secRule; $('secOpts').style.display = d.secCutOn ? 'block' : 'none'; buildSecInputs();
+  }
+  const box = CTTestMemory.note(`Using the settings you chose for this file last time: pass cut-off ${fmt(v.cut)}, Advanced from ${fmt(v.adv)}, Average from ${fmt(v.avg)}${secOk && d.secCutOn ? ', sectional cut-offs on' : ''}.`, () => {
+    CTTestMemory.forget('section', state.memId);
+    d.cutoffUsed = def.cut; d.adv = def.adv; d.avgMin = def.avg; d.secCuts = def.secCuts; d.secCutOn = false; d.secRule = 'both';
+    $('mCut').value = def.cut; $('mAdv').value = def.adv; $('mAvg').value = def.avg;
+    ['mCut','mAdv','mAvg'].forEach(id => $(id).removeAttribute('aria-invalid')); $('cutErr').textContent = '';
+    $('oSecCut').checked = false; $('mRule').value = 'both'; $('secOpts').style.display = 'none'; buildSecInputs(); render();
+  });
+  $('cutHint').after(box);
+}
 function setMarks(){
   const d = state.data; if (!d) return;
   const v = id => parseFloat($(id).value), cut = v('mCut'), adv = v('mAdv'), avg = v('mAvg'), T = d.totalMax;
@@ -986,7 +1017,7 @@ function setMarks(){
   ['mCut','mAdv','mAvg'].forEach(id => msg ? $(id).setAttribute('aria-invalid','true') : $(id).removeAttribute('aria-invalid'));
   $('cutErr').textContent = msg ? msg + ' The report still uses the last valid values.' : '';
   if (msg) return;
-  d.cutoffUsed = cut; d.adv = adv; d.avgMin = avg; render();
+  d.cutoffUsed = cut; d.adv = adv; d.avgMin = avg; rememberTest(); render();
 }
 ['mCut','mAdv','mAvg'].forEach(id => $(id).addEventListener('input', setMarks));
 $('report').addEventListener('click', e => { const m = e.target.closest('[data-all]'); if (m) { showAll.add(m.dataset.all); render(); return; } });
@@ -995,10 +1026,10 @@ function buildSecInputs(){
   const d = state.data;
   $('secCuts').innerHTML = d.sections.map((s,i) => `<label class="f">${esc(s.name)} (max ${fmt(s.max)})<input type="number" data-sc="${i}" min="0" max="${s.max}" step="0.5" value="${d.secCuts[i]}"></label>`).join('');
 }
-$('oSecCut').addEventListener('change', () => { if (!state.data) return; state.data.secCutOn = $('oSecCut').checked; $('secOpts').style.display = state.data.secCutOn ? 'block' : 'none'; render(); });
-$('mRule').addEventListener('change', () => { if (!state.data) return; state.data.secRule = $('mRule').value; render(); });
-$('secCuts').addEventListener('input', e => { const i = e.target.dataset.sc; if (i === undefined || !state.data) return; const v = parseFloat(e.target.value); state.data.secCuts[+i] = isNaN(v) ? 0 : Math.max(0, v); render(); });
-$('mSecApply').addEventListener('click', () => { const p = parseFloat($('mSecPct').value); if (!state.data || isNaN(p)) return; const q = Math.min(100, Math.max(0, p)); state.data.secCuts = state.data.sections.map(s => Math.round(s.max*q/100*2)/2); buildSecInputs(); render(); });
+$('oSecCut').addEventListener('change', () => { if (!state.data) return; state.data.secCutOn = $('oSecCut').checked; $('secOpts').style.display = state.data.secCutOn ? 'block' : 'none'; rememberTest(); render(); });
+$('mRule').addEventListener('change', () => { if (!state.data) return; state.data.secRule = $('mRule').value; rememberTest(); render(); });
+$('secCuts').addEventListener('input', e => { const i = e.target.dataset.sc; if (i === undefined || !state.data) return; const v = parseFloat(e.target.value); state.data.secCuts[+i] = isNaN(v) ? 0 : Math.max(0, v); rememberTest(); render(); });
+$('mSecApply').addEventListener('click', () => { const p = parseFloat($('mSecPct').value); if (!state.data || isNaN(p)) return; const q = Math.min(100, Math.max(0, p)); state.data.secCuts = state.data.sections.map(s => Math.round(s.max*q/100*2)/2); buildSecInputs(); rememberTest(); render(); });
 const slug = s => String(s).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'') || 'group';
 const fileBase = () => (meta().test || state.fileName || 'test').replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'');
 async function saveBlob(blob, filename){

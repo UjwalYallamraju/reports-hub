@@ -206,6 +206,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
+<script src="../shared/test-memory.js"></script>
 
 <header class="topbar ct-bar">
   <div class="wrap">
@@ -902,6 +903,19 @@ function start(ds,name){
   $('#fixNote').textContent=notes.join(' ');
   $('#fTitle').value=state.cfg.title;
   $('#fPass').value=50;$('#fPass').removeAttribute('aria-invalid');$('#fZero').checked=true;
+  // settings chosen for this test file last time (shared/test-memory.js)
+  state.memId=name.toLowerCase();
+  const old=document.querySelector('#app .ct-remembered');if(old)old.remove();
+  const saved=window.CTTestMemory&&CTTestMemory.get('group',state.memId);
+  if(saved&&saved.pass>0&&saved.pass<=100){
+    state.opts.pass=saved.pass;state.opts.absentZero=saved.absentZero!==false;
+    $('#fPass').value=saved.pass;$('#fZero').checked=state.opts.absentZero;
+    const box=CTTestMemory.note(`Using the settings you chose for this file last time: pass mark ${saved.pass}%${state.opts.absentZero?'':', absence not counted as zero'}.`,()=>{
+      CTTestMemory.forget('group',state.memId);
+      state.opts.pass=50;state.opts.absentZero=true;$('#fPass').value=50;$('#fPass').removeAttribute('aria-invalid');$('#fZero').checked=true;refresh();
+    });
+    $('#fPass').closest('.pct-in').parentElement.after(box);
+  }
   const sel=$('#fGroup');
   sel.innerHTML='<option value="all">All sections</option>'+ds.groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join('');
   sel.value='all';
@@ -1262,11 +1276,16 @@ function init(){
     const v=parseFloat(e.target.value);
     if(!(v>0&&v<=100)){e.target.setAttribute('aria-invalid','true');return;}
     e.target.removeAttribute('aria-invalid');
-    if(v!==state.opts.pass){state.opts.pass=v;refresh();}
+    if(v!==state.opts.pass){state.opts.pass=v;rememberTest();refresh();}
+  };
+  // save the pass mark and absence setting for this file once someone changes them
+  const rememberTest=()=>{
+    if(window.CTTestMemory&&state.memId)CTTestMemory.put('group',state.memId,{pass:state.opts.pass,absentZero:state.opts.absentZero});
+    const n=document.querySelector('#app .ct-remembered');if(n)n.remove();
   };
   $('#fPass').addEventListener('change',setPass);
   $('#fPass').addEventListener('keydown',e=>{if(e.key==='Enter')setPass(e);});
-  $('#fZero').addEventListener('change',e=>{state.opts.absentZero=e.target.checked;refresh();});
+  $('#fZero').addEventListener('change',e=>{state.opts.absentZero=e.target.checked;rememberTest();refresh();});
   $('#fAnnex').addEventListener('change',e=>{state.cfg.annexure=e.target.checked;});
   $('#fNames').addEventListener('change',e=>{state.cfg.names=e.target.checked;if(state.A)refresh();});
   $('#btnPdf').addEventListener('click',downloadPdf);

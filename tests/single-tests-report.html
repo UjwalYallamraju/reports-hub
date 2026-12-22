@@ -150,6 +150,7 @@ tr:hover td{background:#F1EEE7}
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
+<script src="../shared/test-memory.js"></script>
 <header class="top ct-bar">
   <div class="top-left">
     <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4"/></svg></span><div class="ct-th-t"><b>Single test report</b><small>Attempted and Not Attempted files from one test</small></div></div>
@@ -453,6 +454,16 @@ async function handleFiles(fileList) {
     state.att = att.res.recs; state.files.att = {name: att.file.name, count: att.res.recs.length, key: att.key, dupes: att.res.dupes || 0};
     if (att.res.max) state.meta.max = att.res.max;
     state.meta.pass = att.res.pass ?? Math.ceil(state.meta.max * 0.5); state.whatIf = null;
+    // settings chosen for this test last time (shared/test-memory.js)
+    state.memId = att.key || att.file.name.toLowerCase();
+    state.defaults = {max: state.meta.max, pass: state.meta.pass, nearGap: 3};
+    state.restored = false;
+    const saved = window.CTTestMemory && CTTestMemory.get('single', state.memId);
+    if (saved && saved.max >= 1 && saved.pass >= 0 && saved.pass <= saved.max) {
+      state.meta.max = saved.max; state.meta.pass = saved.pass;
+      state.nearGap = [1, 2, 3, 4, 5].includes(saved.nearGap) ? saved.nearGap : 3;
+      state.restored = true;
+    }
     if (!sameTest) {
       const fm = metaFromFilename(att.file.name);
       state.meta.testName = fm.testName || ''; state.meta.batch = fm.batch || ''; state.meta.date = fm.date || '';
@@ -938,6 +949,23 @@ function renderShell() {
     <section class="main" id="main"></section>
   </div>`;
 }
+// Save the pass mark, maximum marks and "close to passing" gap for this test once someone changes them.
+function rememberTest() {
+  if (!window.CTTestMemory || !state.memId) return;
+  CTTestMemory.put('single', state.memId, {max: state.meta.max, pass: state.meta.pass, nearGap: state.nearGap});
+}
+function restoredNote() {
+  if (!state.restored || !window.CTTestMemory) return;
+  const m = state.meta, extra = state.nearGap !== 3 ? `, close to passing within ${marksWord(state.nearGap)}` : '';
+  const box = CTTestMemory.note(`Using the settings you chose for this test last time: pass mark ${num(m.pass)} of ${num(m.max)}${extra}.`, () => {
+    CTTestMemory.forget('single', state.memId);
+    Object.assign(state.meta, {max: state.defaults.max, pass: state.defaults.pass}); state.nearGap = state.defaults.nearGap;
+    state.restored = false; state.whatIf = null;
+    for (const k of ['max', 'pass']) { const f = $('#m-' + k); if (f) { f.value = state.meta[k]; f.removeAttribute('aria-invalid'); } }
+    reanalyze(); renderMain();
+  });
+  const tb = $('#main .titleblock'); if (tb) tb.after(box);
+}
 function renderMain() {
   const A = state.A, m = state.meta, s = A.all;
   const sub = [m.college, m.batch && `Batch ${m.batch}`, m.date && prettyDate(m.date)].filter(Boolean).join(' · ');
@@ -969,6 +997,7 @@ function renderMain() {
       </div>
       <div id="stbl">${studentsHTML()}</div>
     </div>`;
+  restoredNote();
 }
 function render() {
   if (!state.A) return renderLanding();
@@ -1489,7 +1518,7 @@ document.addEventListener('change', e => {
   else if (t.id === 'o-notAtt') state.opts.notAtt = t.checked;
   else if (t.id === 'o-scorecard') state.opts.scorecard = t.checked;
   else if (t.id === 'f-group') { state.filter.group = t.value; state.filter.limit = 100; $('#stbl').innerHTML = studentsHTML(); }
-  else if (t.id === 'f-near') { state.nearGap = +t.value; renderMain(); const n = $('#f-near'); if (n) n.focus(); }
+  else if (t.id === 'f-near') { state.nearGap = +t.value; state.restored = false; rememberTest(); renderMain(); const n = $('#f-near'); if (n) n.focus(); }
   else if (t.id === 'f-status') { state.filter.status = t.value; state.filter.limit = 100; $('#stbl').innerHTML = studentsHTML(); }
 });
 document.addEventListener('input', e => {
@@ -1502,7 +1531,7 @@ document.addEventListener('input', e => {
     const v = parseFloat(t.value);
     if (!(v >= (k === 'max' ? 1 : 0))) { t.setAttribute('aria-invalid', 'true'); return; }
     t.removeAttribute('aria-invalid');
-    state.meta[k] = v; state.whatIf = null; reanalyze(); renderMain();
+    state.meta[k] = v; state.whatIf = null; state.restored = false; rememberTest(); reanalyze(); renderMain();
   } else { state.meta[k] = t.value; remember(k, t.value.trim()); if (k === 'testName' || k === 'college' || k === 'batch' || k === 'date') renderMainTitle(); }
 });
 function renderMainTitle() {
@@ -1516,14 +1545,14 @@ document.addEventListener('click', e => {
   else if (t.dataset.sort) { const k = t.dataset.sort; state.sort = {key: k, dir: state.sort.key === k ? -state.sort.dir : (k === 'label' ? 1 : -1)}; $('#gtable').innerHTML = groupTableHTML(state.A); }
   else if (t.id === 'start-over') {
     state.att = []; state.na = []; state.files = {att: null, na: null}; state.A = null;
-    Object.assign(state.meta, {batch: '', testName: '', date: '', max: 20, pass: 10}); state.whatIf = null;
+    Object.assign(state.meta, {batch: '', testName: '', date: '', max: 20, pass: 10}); state.whatIf = null; state.restored = false; state.memId = null; state.nearGap = 3;
     state.filter = {q: '', group: '', status: 'all', limit: 100}; state.ssort = {key: 'group', dir: 1};
     render(); window.scrollTo(0, 0);
   }
   else if (t.dataset.remove) { state.files[t.dataset.remove] = null; state[t.dataset.remove] = []; if (!state.files.att) { state.att = []; state.na = []; state.files.na = null; } reanalyze(); render(); }
   else if (t.id === 'wi-use') {
     // apply the tried mark: same path as typing it into "Pass mark" in Report details
-    state.meta.pass = state.whatIf; state.whatIf = null;
+    state.meta.pass = state.whatIf; state.whatIf = null; state.restored = false; rememberTest();
     const f = $('#m-pass'); if (f) { f.value = state.meta.pass; f.removeAttribute('aria-invalid'); }
     reanalyze(); renderMain();
     const h = $('#whatif'); if (h) h.querySelector('#wi-range').focus({preventScroll: true});

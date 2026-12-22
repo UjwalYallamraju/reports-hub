@@ -66,6 +66,7 @@ label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu
 </head><body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
+<script src="../shared/test-memory.js"></script>
 <header class="ct-bar"><div class="wrap">
 <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 8-8"/><path d="M3 21h18"/><path d="M14 8h6v6"/></svg></span><div class="ct-th-t"><b>Sectional cut-off report</b><small>Qualification by section cut-offs, for any company's mock test</small></div></div>
 <nav id="modes"><button data-m="single" class="on">Single test</button><button data-m="multi">Growth across tests</button></nav><div id="pdfbox" hidden><label class="ck"><input type="checkbox" id="incl" checked>Include student list</label><button class="pb" id="pdf">Download complete PDF</button><button class="pb alt" id="xls">Download Excel</button><select id="pdfb" title="Choose a batch"></select><button class="pb alt" id="pdfB">Download batch PDF</button><button class="pb alt" id="pdfN" title="Separate list for the academic coordinator">Not attempted PDF</button></div></div></header>
@@ -142,10 +143,23 @@ async function load(files){const T=[],E=[];
  return T.sort((a,b)=>a.o-b.o)}
 async function onFiles(fl){fl=[...fl];if(S.mode==='single')fl=fl.slice(0,1);const T=await load(fl);if(!T.length)return;
  S.tests=T;S.sel=T.length-1;S.open.clear();S.all.clear();
- const names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];names.forEach(n=>S.cut[n]??=40);if(!S.ovSet)S.ov=Math.round(last(T).max*.4);buildCfg(names);
+ const names=[...new Set(T.flatMap(t=>t.secs.map(c=>c.n)))];names.forEach(n=>S.cut[n]??=40);if(!S.ovSet)S.ov=Math.round(last(T).max*.4);
+ // cut-offs chosen for these files last time (shared/test-memory.js)
+ S.memId=S.mode+':'+fl.map(f=>f.name.toLowerCase()).sort().join('|');S.restored=null;
+ const sv=window.CTTestMemory&&CTTestMemory.get('cutoff',S.memId),Tmax=Math.max(...T.map(t=>t.max));
+ if(sv&&sv.ov>=0&&sv.ov<=Tmax&&sv.cut&&names.every(n=>sv.cut[n]>=0&&sv.cut[n]<=100)){names.forEach(n=>S.cut[n]=sv.cut[n]);S.ov=sv.ov;S.restored=sv}
+ buildCfg(names);restoredNote(names);
  $('#files').innerHTML=T.map(t=>`<span class="chip">${esc(t.name)} ${t.date} - ${t.st.length} students${t.dup?`, ${t.dup} repeated row${t.dup>1?'s':''} merged`:''}</span>`).join('');render()}
 function buildCfg(names){const c=$('#cfg');c.hidden=false;
  c.innerHTML=`<h3>Qualification rules</h3><p class="m" style="margin:0 0 12px">A student qualifies only when every section meets its cut-off and the total meets the overall minimum. Enter the cut-offs announced for this company's test; every figure below updates instantly.</p><div class="g k" style="margin:0"><label>Company or exam name<input type="text" id="co" value="${esc(S.co)}" placeholder="e.g. Infosys, TCS NQT, Accenture"></label><label>Overall minimum (marks)<input type="number" id="ov" min="0" step="any" value="${S.ov}"><span class="ovh" id="ovh"></span></label><label>Set all sections to (%)<input type="number" id="gl" min="0" max="100" step="any" value="" placeholder="e.g. 40"></label>${names.map(n=>`<label>${esc(n)} minimum (%)<input type="number" class="cs" min="0" max="100" step="any" data-n="${esc(n)}" value="${cut(n)}"></label>`).join('')}</div><div class="cut-err" id="cutErr" role="alert"></div>`;ovHint()}
+// Save the cut-offs for these files once someone changes one; show a note when they were brought back.
+function rememberTest(){if(!window.CTTestMemory||!S.memId)return;const names=[...document.querySelectorAll('.cs')].map(i=>i.dataset.n),cut={};names.forEach(n=>cut[n]=S.cut[n]);
+ CTTestMemory.put('cutoff',S.memId,{cut,ov:S.ov});S.restored=null;const n=document.querySelector('#cfg + .ct-remembered, #cfg .ct-remembered');if(n)n.remove()}
+function restoredNote(names){const old=document.querySelector('.ct-remembered');if(old)old.remove();if(!S.restored||!window.CTTestMemory)return;
+ const same=names.every(n=>S.cut[n]===S.cut[names[0]]),secTxt=same?`section minimums ${fm(S.cut[names[0]])}%`:'your section minimums';
+ const box=CTTestMemory.note(`Using the cut-offs you chose for ${S.tests.length>1?'these files':'this file'} last time: overall minimum ${fm(S.ov)} marks, ${secTxt}.`,()=>{
+  CTTestMemory.forget('cutoff',S.memId);names.forEach(n=>S.cut[n]=40);S.ov=Math.round(last(S.tests).max*.4);S.ovSet=false;S.restored=null;buildCfg(names);render()});
+ $('#cfg').appendChild(box)}
 const ovHint=()=>{const h=$('#ovh'),t=S.tests[S.sel];if(h&&t)h.textContent=`${f1(pc(S.ov,t.max))}% of ${fm(t.max)} marks`};
 // Cut-offs are applied only when every box holds a valid number; otherwise the boxes are marked and the last valid values stay in use.
 function readCfg(){const ov=$('#ov'),cs=[...document.querySelectorAll('.cs')],T=Math.max(...S.tests.map(t=>t.max)),bad=[];let msg='';
@@ -156,7 +170,7 @@ function readCfg(){const ov=$('#ov'),cs=[...document.querySelectorAll('.cs')],T=
  cs.forEach(i=>{const v=num(i);if(isNaN(v)||v<0||v>100){bad.push(i);msg=msg||`Each section minimum must be a percentage from 0 to 100 (check ${i.dataset.n}).`}});
  [ov,...cs].forEach(i=>bad.includes(i)?i.setAttribute('aria-invalid','true'):i.removeAttribute('aria-invalid'));
  $('#cutErr').textContent=msg?msg+' The report still uses the last valid values.':'';
- if(msg)return;S.ov=num(ov);cs.forEach(i=>S.cut[i.dataset.n]=num(i));ovHint();render()}
+ if(msg)return;S.ov=num(ov);cs.forEach(i=>S.cut[i.dataset.n]=num(i));ovHint();rememberTest();render()}
 
 function prep(t){t.st.forEach(s=>{s.f=t.secs.filter(c=>pc(s.sc[c.n],c.max)<cut(c.n)).map(c=>c.n);s.tp=s.tot>=S.ov;s.q=s.att&&!s.f.length&&s.tp;s.pct=pc(s.tot,t.max)})}
 function stats(t){const a=t.st.filter(s=>s.att),q=a.filter(s=>s.q);
