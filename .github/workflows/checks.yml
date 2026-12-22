@@ -1,0 +1,29 @@
+# Runs the site checks (checks/) on every push and pull request.
+# A red cross on a commit means a check failed: open the run to see which one and why.
+name: Site checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: checks/requirements.txt
+      - name: Install
+        run: |
+          pip install -r checks/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Run checks
+        run: python -m pytest checks -q

@@ -1,0 +1,26 @@
+# Site checks
+
+Automatic checks for the five tools and the landing pages. They run on GitHub after every push
+(see the Actions tab); a red cross next to a commit means something broke.
+
+## What they check
+
+| File | What it protects |
+|---|---|
+| `test_pages.py` | Every page opens without script errors, light and dark; no code is loaded from other sites; a clear notice appears if a library fails to load. |
+| `test_reports.py` | Each tool's sample file gives the same headline numbers as before; PDF downloads have a cover page and readable text; Excel downloads open. |
+| `test_data.py` | Names containing HTML are shown as text, never run; Member Ids keep leading zeros; a 5,000-student class loads and its Excel file has every student. |
+| `test_design.py` | On the rendered pages: no em dashes or emoji, no purple, no pill-shaped buttons. |
+
+The expected numbers in `test_reports.py` come from the files in `shared/samples/`. If you change how a
+tool calculates something on purpose, update them in the same commit and say why.
+
+## Running them on your computer
+
+```
+pip install -r checks/requirements.txt
+python -m playwright install chromium
+python -m pytest checks -q
+```
+
+About two minutes. To run one file or one tool: `python -m pytest checks/test_reports.py -k cutoff`.
