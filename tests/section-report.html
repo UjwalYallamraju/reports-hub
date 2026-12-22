@@ -17,6 +17,8 @@
   --bg:#F7F5F0; --panel:#FFFFFF; --ink:#1C1F26; --muted:#5E6470; --line:#E3E0D8; --soft:#F1EEE7;
   --brand:#C2410C; --data:#2F5D8A; --brand-soft:#D6D2C8; --pass:#2E7D5B; --fail:#B3261E; --focus:#C2410C; --onbrand:#fff;
   --b1:#2E7D5B; --b2:#7FB59A; --b3:#B7791F; --b4:#A65A2E; --b5:#B3261E;
+  /* label colour inside each band, chosen so the number stays readable (4.5:1 or more) */
+  --b1t:#FFFFFF; --b2t:#14161B; --b3t:#14161B; --b4t:#FFFFFF; --b5t:#FFFFFF;
   box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
@@ -85,7 +87,7 @@ label.f input,label.f select{background:var(--bg);border:1px solid var(--line);b
 /* report */
 #report{display:none}
 .rhead{padding:8px 0 20px;border-bottom:2px solid var(--ink);margin-bottom:24px}
-.rhead h2{font-size:clamp(26px,4vw,36px);font-weight:700}
+.rhead h1{font-size:clamp(26px,4vw,36px);font-weight:700}
 .rhead p{margin:6px 0 0;color:var(--muted)}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .kpi{padding:16px 18px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
@@ -95,7 +97,7 @@ label.f input,label.f select{background:var(--bg);border:1px solid var(--line);b
 .kpi em{font-style:normal;font-size:12.5px;color:var(--muted)}
 .kpi.good b{color:var(--pass)} .kpi.bad b{color:var(--fail)}
 section.blk{margin-top:34px}
-section.blk>h3{font-size:22px;margin-bottom:12px}
+section.blk>h2{font-size:22px;margin-bottom:12px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
 ul.find{margin:0;padding:0;list-style:none;display:grid;gap:10px}
 ul.find li{padding-left:18px;position:relative}
@@ -151,10 +153,10 @@ svg .cnt{fill:var(--ink);font-weight:600}
 <script src="../shared/features.js"></script>
 <script src="../shared/test-memory.js"></script>
 <script src="../shared/history.js"></script>
-<div class="bar ct-bar">
+<header class="bar ct-bar">
   <a class="home ct-back" href="index.html" aria-label="Back to all test reports"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>All tests</span></a><div class="ct-th"><span class="ct-th-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div class="ct-th-t"><b>Section-wise test analysis</b><small>Sections, groups, findings and a PDF</small></div></div>
   <div class="bar-acts"><button class="btn ghost" id="xlsxBtn" disabled>Download Excel</button><button class="btn primary" id="pdfBtn" disabled>Download complete PDF</button></div>
-</div>
+</header>
 
 <main>
   <div class="intro" id="intro">
@@ -268,12 +270,14 @@ function keepIds(ws){if(!ws||!ws['!ref'])return;const U=XLSX.utils,R=U.decode_ra
   for(let rr=r+1;rr<=R.e.r;rr++)cols.forEach(c=>{const x=ws[U.encode_cell({r:rr,c})];if(!x||x.t!=='n')return;
    const w=x.w!=null?String(x.w).trim():'',t=/^\d+$/.test(w)?w:Number.isInteger(x.v)?String(x.v):(w||String(x.v));x.t='s';x.v=t;x.w=t});
   return}}
-async function parseSheet(buf){
+async function parseSheet(buf, name){
+  const bad = window.CTFileProblem ? CTFileProblem(name, buf) : '';
+  if (bad) throw new Error(bad);
   const wb = await CTReadBook(buf, {type:'array'});
   const ws = wb.Sheets[wb.SheetNames[0]];
   keepIds(ws);
   const rows = XLSX.utils.sheet_to_json(ws, {defval:''});
-  if (!rows.length) throw new Error('The first sheet has no data rows.');
+  if (!rows.length) throw new Error(window.CTSheetEmpty ? CTSheetEmpty(name) : 'The first sheet has no data rows.');
   const headers = Object.keys(rows[0]);
   const find = re => headers.find(h => re.test(h.trim()));
   const hName = find(/^(candidate\s*)?name$/i) || find(/name/i);
@@ -541,7 +545,7 @@ const cmpCore = x => { if (!x.cmp.matched) return '<div class="hint">No candidat
 function cmpHtml(a){
   if (!a.cmp) return '';
   const hasId = state.data.hasId;
-  let h = `<section class="blk"><h3>Comparison with previous mock</h3><div class="card scroll"><div class="hint" style="margin-bottom:10px">${esc(cmpNote(a))}</div>`;
+  let h = `<section class="blk"><h2>Comparison with previous mock</h2><div class="card scroll"><div class="hint" style="margin-bottom:10px">${esc(cmpNote(a))}</div>`;
   if (a.cmp.prevAll) h += `<table><thead><tr><th>Whole test</th><th>Previous</th><th>Current</th><th>Change</th></tr></thead><tbody>${cmpAllRows(a).map(r=>`<tr>${cmpTd(r)}</tr>`).join('')}</tbody></table><div style="height:20px"></div>`;
   h += cmpCore(a) + byGrp(a, cmpCore) + '</div>';
   h += cmpLists(a).map(l => `<div class="card scroll" style="margin-top:18px"><div class="cathead"><b>${l.title} (${l.list.length})</b><span>${esc(l.note)}</span></div>${groupedHtml(l.list, `<th class="l">#</th>${hasId?'<th class="l">Member ID</th>':''}<th class="l">Name</th><th>Previous</th><th>Current</th><th>Change</th>`, (r,i)=>`<tr><td class="l">${i+1}</td>${hasId?`<td class="l">${esc(r.c.id)}</td>`:''}<td class="l">${esc(r.c.name)}</td><td>${fp(r.pp)}</td><td>${fp(r.cp)}</td><td${r.delta<0?' class="failc"':''}>${sg(r.delta)} pts</td></tr>`)}</div>`).join('');
@@ -561,13 +565,13 @@ function followHtml(a){
   const res = r => r.pass ? 'Qualified' : '<span class="failc">Not qualified</span>';
   let h = '';
   if (a.sc) {
-    h += `<section class="blk"><h3>Candidates below sectional cut-offs</h3><div class="card"><div class="hint">Candidates who scored below the sectional cut-off in each section, lowest first. A candidate below the cut-off in more than one section appears in each of those lists.${a.secShort.some(s => s.list.length) ? '' : ' No candidate scored below a sectional cut-off.'}</div></div>`;
+    h += `<section class="blk"><h2>Candidates below sectional cut-offs</h2><div class="card"><div class="hint">Candidates who scored below the sectional cut-off in each section, lowest first. A candidate below the cut-off in more than one section appears in each of those lists.${a.secShort.some(s => s.list.length) ? '' : ' No candidate scored below a sectional cut-off.'}</div></div>`;
     a.secShort.filter(s => s.list.length).forEach(s => { h += card(`Below cut-off in ${s.name}`, `Cut-off ${fmt(s.cut)} of ${fmt(s.max)} marks, lowest first`, s.list,
       `<th class="l">#</th>${idh}<th class="l">Name</th><th>Score</th><th>% of section</th><th>Total</th><th>Short by</th><th class="l">Also below cut-off in</th><th class="l">Result</th>`,
       (r,i) => `<tr><td class="l">${i+1}</td>${idd(r.c)}<td class="l">${esc(r.c.name)}</td><td>${fmt(r.score)} / ${fmt(s.max)}</td><td>${fp(r.pct)}</td><td>${fmt(r.c.total)}</td><td>${fmt(s.cut - r.score)}</td><td class="l">${esc(alsoText(a, s, r))}</td><td class="l">${res(r)}</td></tr>`); });
     h += '</section>';
   }
-  h += `<section class="blk"><h3>Weakest section analysis</h3><div class="card scroll"><div class="hint" style="margin-bottom:10px">A candidate's weakest section is the one where they scored the lowest share of that section's marks. Everyone below ${fp(a.weakCut)} of the section's marks (the pass cut-off percentage) is listed, from no marks up to just under the cut-off: "No marks", "Very weak" (under ${fp(a.weakCut/2)}) and "Weak" (${fp(a.weakCut/2)} to ${fp(a.weakCut)}). Use the lists to form remedial batches for the trainers.</div>${weakTbl(a)}${byGrp(a, weakTbl)}</div>`;
+  h += `<section class="blk"><h2>Weakest section analysis</h2><div class="card scroll"><div class="hint" style="margin-bottom:10px">A candidate's weakest section is the one where they scored the lowest share of that section's marks. Everyone below ${fp(a.weakCut)} of the section's marks (the pass cut-off percentage) is listed, from no marks up to just under the cut-off: "No marks", "Very weak" (under ${fp(a.weakCut/2)}) and "Weak" (${fp(a.weakCut/2)} to ${fp(a.weakCut)}). Use the lists to form remedial batches for the trainers.</div>${weakTbl(a)}${byGrp(a, weakTbl)}</div>`;
   a.weakSec.filter(s => s.list.length).forEach(s => { h += card(`Weakest in ${s.name}`, `Below ${fp(a.weakCut)} of the section's marks, lowest first`, s.list,
     `<th class="l">#</th>${idh}<th class="l">Name</th><th>Score</th><th>% of section</th><th>Total</th><th class="l">Level</th><th class="l">Result</th>`,
     (r,i) => `<tr><td class="l">${i+1}</td>${idd(r.c)}<td class="l">${esc(r.c.name)}</td><td>${fmt(r.c.scores[s.idx])} / ${fmt(s.max)}</td><td>${fp(r.pct)}</td><td>${fmt(r.c.total)}</td><td class="l">${weakLevel(a, r)}</td><td class="l">${res(r)}</td></tr>`); });
@@ -599,34 +603,34 @@ function groupedHtml(list, head, row){
 function secCutHtml(a){
   if (!a.sc) return '';
   const d = state.data;
-  let h = `<section class="blk"><h3>Sectional cut-off results</h3><div class="card scroll"><div class="hint" style="margin-bottom:10px">Pass rule: ${esc(a.ruleText)}. Percentages are of the candidates who attempted.</div>${secCutTbls(a)}${byGrp(a, secCutTbls)}</div>`;
+  let h = `<section class="blk"><h2>Sectional cut-off results</h2><div class="card scroll"><div class="hint" style="margin-bottom:10px">Pass rule: ${esc(a.ruleText)}. Percentages are of the candidates who attempted.</div>${secCutTbls(a)}${byGrp(a, secCutTbls)}</div>`;
   if (a.blocked.length) h += `<div class="card scroll" style="margin-top:18px"><div class="cathead"><b>Met the overall cut-off but failed a sectional cut-off (${a.blocked.length})</b><span>Scores below the sectional cut-off are in red</span></div>${groupedHtml(a.blocked, `<th class="l">#</th>${d.hasId?'<th class="l">Member ID</th>':''}<th class="l">Name</th>${a.sec.map((s,i)=>`<th>${esc(s.name)}<br><span class="hint">min ${fmt(a.sc[i])}</span></th>`).join('')}<th>Total</th>`, (c,i)=>`<tr><td class="l">${i+1}</td>${d.hasId?`<td class="l">${esc(c.id)}</td>`:''}<td class="l">${esc(c.name)}</td>${c.scores.map((v,j)=>`<td${v<a.sc[j]?' class="failc"':''}>${fmt(v)}</td>`).join('')}<td><b>${fmt(c.total)}</b></td></tr>`)}</div>`;
   return h + '</section>';
 }
 function render(){
   const m = meta(), a = state.a = analyse(state.data.cutoffUsed);
   const kp = (l,v,sub,cls='') => `<div class="kpi ${cls}"><small>${l}</small><b>${v}</b><em>${sub||'&nbsp;'}</em></div>`;
-  let h = `<div class="rhead"><h2>${esc(m.title)}</h2><p>${esc([m.test,m.org,m.date].filter(Boolean).join('  |  '))}</p></div>`;
+  let h = `<div class="rhead"><h1>${esc(m.title)}</h1><p>${esc([m.test,m.org,m.date].filter(Boolean).join('  |  '))}</p></div>`;
   h += `<div class="kpis">` +
     kp('Registered',a.N,'candidates') + kp('Attempted',a.att,fp(a.attRate)+' of registered') + kp('Did not attempt',a.notAtt,fp(100-a.attRate)+' of registered') +
     kp('Qualified',a.passN,a.sc?(a.rule==='sectional'?'cleared every sectional cut-off':'cleared overall and sectional cut-offs'):'score of '+fmt(a.cutoff)+' or more','good') + kp('Pass rate',fp(a.passRate),'of those who attempted', a.passRate<25?'bad':'') +
     kp('Average score',fmt(a.avg),'out of '+fmt(a.totalMax)) + kp('Median score',fmt(a.med),'middle attempter') + kp('Highest score',fmt(a.max),'lowest '+fmt(a.min)) + `</div>`;
-  h += `<section class="blk"><h3>Key findings</h3><div class="card"><ul class="find">${a.insights.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div></section>`;
+  h += `<section class="blk"><h2>Key findings</h2><div class="card"><ul class="find">${a.insights.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div></section>`;
   h += cmpHtml(a);
-  h += `<section class="blk"><h3>Score distribution</h3><div class="card"><div class="hint" style="margin-bottom:6px">Attempted candidates by total marks. Green bars are at or above the cut-off.</div>${histSvg(a)}
-    <div style="margin-top:14px" class="stack" role="img" aria-label="Performer categories">${a.bands.map(b=>b.n?`<i style="width:${b.pct}%;background:var(${b.col})" title="${b.label}: ${b.n}">${b.pct>=6?b.n:''}</i>`:'').join('')}</div>
+  h += `<section class="blk"><h2>Score distribution</h2><div class="card"><div class="hint" style="margin-bottom:6px">Attempted candidates by total marks. Green bars are at or above the cut-off.</div>${histSvg(a)}
+    <div style="margin-top:14px" class="stack" role="img" aria-label="Performer categories">${a.bands.map(b=>b.n?`<i style="width:${b.pct}%;background:var(${b.col});color:var(${b.col}t)" title="${b.label}: ${b.n}">${b.pct>=6?b.n:''}</i>`:'').join('')}</div>
     ${bandsTable(a)}${byGrp(a, bandsTable)}</div></section>`;
   h += secCutHtml(a);
-  h += `<section class="blk"><h3>Section-wise performance</h3><div class="card">${a.sec.map(s=>`<div class="hbar"><div>${esc(s.name)}</div><div class="t"><i style="width:${Math.min(100,s.avgPct)}%"></i></div><div class="v">${fmt(s.avg)} / ${fmt(s.max)} (${fp(s.avgPct)})</div></div>`).join('')}
+  h += `<section class="blk"><h2>Section-wise performance</h2><div class="card">${a.sec.map(s=>`<div class="hbar"><div>${esc(s.name)}</div><div class="t"><i style="width:${Math.min(100,s.avgPct)}%"></i></div><div class="v">${fmt(s.avg)} / ${fmt(s.max)} (${fp(s.avgPct)})</div></div>`).join('')}
     ${secPerfTable(a)}${byGrp(a, secPerfTable)}</div></section>`;
   if (state.data.hasGroup && a.groups.length > 1)
-    h += `<section class="blk"><h3>Group-wise performance</h3><div class="card scroll"><table><thead><tr><th>Group</th><th>Registered</th><th>Attempted</th><th>Qualified</th><th>Pass rate</th><th>Average</th><th>Highest</th></tr></thead><tbody>${a.groups.map(g=>`<tr><td>${esc(shortGroup(g.group))}</td><td>${g.reg}</td><td>${g.att}</td><td>${g.pass}</td><td>${fp(g.passPct)}<span class="mini"><i style="width:${Math.min(100,g.passPct)}%"></i></span></td><td>${fmt(g.avg)}</td><td>${fmt(g.max)}</td></tr>`).join('')}</tbody></table></div></section>`;
+    h += `<section class="blk"><h2>Group-wise performance</h2><div class="card scroll"><table><thead><tr><th>Group</th><th>Registered</th><th>Attempted</th><th>Qualified</th><th>Pass rate</th><th>Average</th><th>Highest</th></tr></thead><tbody>${a.groups.map(g=>`<tr><td>${esc(shortGroup(g.group))}</td><td>${g.reg}</td><td>${g.att}</td><td>${g.pass}</td><td>${fp(g.passPct)}<span class="mini"><i style="width:${Math.min(100,g.passPct)}%"></i></span></td><td>${fmt(g.avg)}</td><td>${fmt(g.max)}</td></tr>`).join('')}</tbody></table></div></section>`;
   h += followHtml(a);
   { const top = topList(a, m.top), gcol = state.data.hasGroup && a.groups.length > 1;
-    h += `<section class="blk"><h3>Top ${top.length} performers</h3><div class="card scroll">${top.length > Math.min(m.top, a.sorted.length) ? `<div class="hint" style="margin-bottom:8px">More than ${m.top} are listed because of tied totals; everyone in the tie is shown. Equal totals share a rank.</div>` : ''}<table><thead><tr><th class="l">Rank</th><th class="l">Name</th>${gcol?'<th class="l">Group</th>':''}${a.sec.map(s=>`<th>${esc(s.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${top.map(c=>`<tr><td class="l">${a.rank.get(c)}</td><td class="l">${esc(c.name)}</td>${gcol?`<td class="l">${esc(grpLabel(c.group||'-'))}</td>`:''}${c.scores.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(c.total)}</b></td></tr>`).join('')}</tbody></table></div></section>`; }
-  h += `<section class="blk"><h3>Performers by category</h3>${a.bands.map(b=>`<div class="card scroll" style="margin-bottom:18px"><div class="cathead"><b><span class="dot" style="background:var(${b.col})"></span>${b.label} performers (${b.n})</b><span>${b.range}</span></div>${b.list.length ? groupedHtml(b.list, `<th class="l">#</th>${state.data.hasId?'<th class="l">Member ID</th>':''}<th class="l">Name</th>${a.sec.map(s=>`<th>${esc(s.name)}</th>`).join('')}<th>Total</th><th class="l">Weakest section</th>`, (c,i)=>`<tr><td class="l">${i+1}</td>${state.data.hasId?`<td class="l">${esc(c.id)}</td>`:''}<td class="l">${esc(c.name)}</td>${c.scores.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(c.total)}</b></td><td class="l">${esc(weakText(a, a.weakOf.get(c)))}</td></tr>`) : '<div class="hint">No candidates in this category.</div>'}</div>`).join('')}</section>`;
+    h += `<section class="blk"><h2>Top ${top.length} performers</h2><div class="card scroll">${top.length > Math.min(m.top, a.sorted.length) ? `<div class="hint" style="margin-bottom:8px">More than ${m.top} are listed because of tied totals; everyone in the tie is shown. Equal totals share a rank.</div>` : ''}<table><thead><tr><th class="l">Rank</th><th class="l">Name</th>${gcol?'<th class="l">Group</th>':''}${a.sec.map(s=>`<th>${esc(s.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${top.map(c=>`<tr><td class="l">${a.rank.get(c)}</td><td class="l">${esc(c.name)}</td>${gcol?`<td class="l">${esc(grpLabel(c.group||'-'))}</td>`:''}${c.scores.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(c.total)}</b></td></tr>`).join('')}</tbody></table></div></section>`; }
+  h += `<section class="blk"><h2>Performers by category</h2>${a.bands.map(b=>`<div class="card scroll" style="margin-bottom:18px"><div class="cathead"><b><span class="dot" style="background:var(${b.col})"></span>${b.label} performers (${b.n})</b><span>${b.range}</span></div>${b.list.length ? groupedHtml(b.list, `<th class="l">#</th>${state.data.hasId?'<th class="l">Member ID</th>':''}<th class="l">Name</th>${a.sec.map(s=>`<th>${esc(s.name)}</th>`).join('')}<th>Total</th><th class="l">Weakest section</th>`, (c,i)=>`<tr><td class="l">${i+1}</td>${state.data.hasId?`<td class="l">${esc(c.id)}</td>`:''}<td class="l">${esc(c.name)}</td>${c.scores.map(v=>`<td>${fmt(v)}</td>`).join('')}<td><b>${fmt(c.total)}</b></td><td class="l">${esc(weakText(a, a.weakOf.get(c)))}</td></tr>`) : '<div class="hint">No candidates in this category.</div>'}</div>`).join('')}</section>`;
   { const sel = Math.min(state.secSel||0, a.secCats.length-1), sc = a.secCats[sel], th = a.secTh.map(x=>fp(x*100));
-    h += `<section class="blk"><h3>Section-wise performer categories</h3>
+    h += `<section class="blk"><h2>Section-wise performer categories</h2>
     <div class="card scroll" style="margin-bottom:18px"><div class="hint" style="margin-bottom:8px">Each candidate is categorised on their score in that section, using the same percentages as the overall categories: Advanced at ${th[0]} of the section's marks or more, Good from ${th[1]}, Average from ${th[2]}, Needs focus below that.</div>
     ${secCatsTable(a)}${byGrp(a, secCatsTable)}</div>
     <div class="tabs" role="group" aria-label="Choose a section">${a.secCats.map(x=>`<button type="button" data-sec="${x.idx}" aria-pressed="${x.idx===sel}">${esc(x.name)}</button>`).join('')}</div>
@@ -940,7 +944,7 @@ async function loadFile(f){
   if (!f) return;
   try {
     if (typeof XLSX === 'undefined') throw new Error('The spreadsheet library did not load. Check your connection and reload.');
-    const data = await parseSheet(await f.arrayBuffer());
+    const data = await parseSheet(await f.arrayBuffer(), f.name);
     showAll.clear();
     state.data = data; state.fileName = f.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim();
     data.cutoffUsed = data.cutoff; data.adv = Math.round(data.totalMax*0.75); data.avgMin = Math.round(data.totalMax*0.3);
@@ -1105,7 +1109,7 @@ $('cmpPick').addEventListener('click', () => $('cmpFile').click());
 $('cmpFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !state.data) return;
   try {
-    const data = await parseSheet(await f.arrayBuffer());
+    const data = await parseSheet(await f.arrayBuffer(), f.name);
     state.prev = { data, ix:prevIndex(data), name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' ').trim(), thr:Math.max(1, parseFloat($('cmpThr').value) || 5) };
     render();
     const c = state.a.cmp; let note = `Previous file: ${f.name}. ${c.matched} candidates matched.`;

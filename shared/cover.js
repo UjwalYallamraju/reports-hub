@@ -520,7 +520,7 @@
     '[data-mode="light"] .ccd input[type=text],[data-mode="light"] .ccd textarea{background:#F1EEE7;border-color:#E3E0D8;color:#1C1F26}' +
     '[data-mode="light"] .ccd legend{color:#5E6470}[data-mode="light"] .ccd input[type=text]:focus,[data-mode="light"] .ccd textarea:focus{outline-color:#C2410C}[data-mode="light"] .ccd-on input{accent-color:#C2410C}[data-mode="light"] .ccd-on{background:#F1EEE7;border-color:#E3E0D8}' +
     '[data-mode="light"] .ccd .logo button,[data-mode="light"] .ccd-f button{border-color:#E3E0D8;color:#1C1F26}[data-mode="light"] .ccd-prev{box-shadow:0 10px 30px -16px rgba(28,31,38,.5);outline:1px solid #E3E0D8}' +
-    '.ct-bar-actions{display:inline-flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:nowrap}.ct-bar-actions .ct-cover-btn{margin-left:0}' +
+    '.ct-bar-actions{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex-wrap:wrap;max-width:100%}.ct-bar-actions .ct-cover-btn{margin-left:0}' +
     '@media print{.ct-cover-btn,.ccd{display:none!important}}';
   document.head.appendChild(css);
 

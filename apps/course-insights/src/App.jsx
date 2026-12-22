@@ -31,6 +31,10 @@ const RUST = "#B3261E";
 // Amber marks "average" and warnings.
 const AMBER = "#B7791F";
 const AMBER_DEEP = "#8F5E12";
+// Amber is too light for small text: amber numbers are drawn in AMBER_DEEP, and numbers on an amber bar in ink,
+// so they stay readable (4.5:1 or more).
+const textOn = (c) => (c === AMBER ? AMBER_DEEP : c);
+const labelOn = (c) => (c === AMBER ? INK : "#fff");
 
 // Dark app shell around the light report "paper" (the report and its PDF/HTML exports stay light).
 // Shell colours come from CSS variables (index.html) so the page follows light/dark mode.
@@ -480,7 +484,7 @@ function StackedBandRows({ rows, bands, labelWidth = 130 }) {
                 <div
                   key={b.key}
                   style={{
-                    width: `${(n / r.total) * 100}%`, background: b.color, color: "#fff",
+                    width: `${(n / r.total) * 100}%`, background: b.color, color: labelOn(b.color),
                     fontSize: 11.5, fontWeight: 600, display: "flex", alignItems: "center",
                     justifyContent: "center", overflow: "hidden",
                   }}
@@ -1190,9 +1194,9 @@ export default function CourseInsightsApp() {
                     <GraduationCap size={20} color="currentColor" style={{ color: GOLD_SOFT }} />
                   </div>
                   <div>
-                    <div style={{ fontFamily: "'Sora', 'Inter', sans-serif", fontSize: 25, fontWeight: 700, color: D_TEXT, lineHeight: 1.15 }}>
+                    <h1 style={{ margin: 0, fontFamily: "'Sora', 'Inter', sans-serif", fontSize: 25, fontWeight: 700, color: D_TEXT, lineHeight: 1.15 }}>
                       See how every section is progressing
-                    </div>
+                    </h1>
                     <div style={{ fontFamily: "'Source Serif 4', Georgia, serif", fontStyle: "italic", fontSize: 13.5, color: D_MUTED, marginTop: 3 }}>
                       Compiled for your SPOC, section by section
                     </div>
@@ -1428,7 +1432,7 @@ export default function CourseInsightsApp() {
                   Include student-level data in export
                   <span style={{ color: D_MUTED }}>({insights.totalEvaluable + insights.totalNotApplicable} students)</span>
                 </label>
-                <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
+                <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", justifyContent: "flex-end", flexWrap: "wrap", gap: 10 }}>
                   <button
                     className="cip-btn"
                     onClick={downloadReport}
@@ -1791,7 +1795,7 @@ export default function CourseInsightsApp() {
                     <td style={{ fontSize: 12, color: SLATE }}>{i + 1}</td>
                     <td style={{ fontWeight: 600, color: NAVY }}>{s.label}</td>
                     <td>{s.studentCount}</td>
-                    <td><span style={{ color: barColor(s.avgOfAvgs), fontWeight: 600 }}>{fmtPct(s.avgOfAvgs)}</span></td>
+                    <td><span style={{ color: textOn(barColor(s.avgOfAvgs)), fontWeight: 600 }}>{fmtPct(s.avgOfAvgs)}</span></td>
                     <td>{s.atRisk.length}</td>
                     <td>{insights.pwBySection[s.label]?.entries.length || 0}</td>
                   </tr>
@@ -1841,7 +1845,7 @@ export default function CourseInsightsApp() {
                 >
                   {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                   {cat.title} <span style={{ fontWeight: 400, color: SLATE }}>({cat.range})</span>
-                  <span style={{ marginLeft: "auto", color: cat.color, fontWeight: 700 }}>{cat.students.length}</span>
+                  <span style={{ marginLeft: "auto", color: textOn(cat.color), fontWeight: 700 }}>{cat.students.length}</span>
                 </div>
                 {isOpen && (
                   cat.students.length === 0 ? (
@@ -1893,7 +1897,7 @@ export default function CourseInsightsApp() {
                                   <td style={{ fontSize: 12, color: SLATE }}>{s.id}</td>
                                   <td>{s.name}</td>
                                   <td style={{ fontSize: 12, color: INK, fontWeight: 600 }}>{s.sectionLabel}</td>
-                                  <td style={{ color: cat.color, fontWeight: 600 }}>{s.avg === null ? "-" : fmtPct(s.avg)}</td>
+                                  <td style={{ color: textOn(cat.color), fontWeight: 600 }}>{s.avg === null ? "-" : fmtPct(s.avg)}</td>
                                   {cat.key === "atRisk" && (
                                     <td style={{ fontSize: 12, color: SLATE }}>{s.notStartedCourses.join(", ") || "-"}</td>
                                   )}

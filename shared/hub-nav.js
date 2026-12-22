@@ -86,6 +86,11 @@
     '.hubnav kbd{font:600 11px/1 Inter,system-ui,sans-serif;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:inherit}' +
     '@media(max-width:600px){.hubnav .hub-k span,.hubnav .hub-k kbd{display:none}.hubnav .hub-k{width:36px;padding:0;justify-content:center}.hubnav .hub-tools{margin-left:2px}}' +
     '@media(max-width:480px){.hubnav .hub-k{display:none}.hubnav-in{gap:8px;flex-wrap:nowrap}.hubnav .hub-links a{padding:8px 8px}.hubnav a.hub-brand{gap:8px;font-size:15px}.hubnav .hub-mark{width:30px;height:30px}}' +
+    // most phones are 360px wide: the name goes on two short lines so the links and the mode button still fit
+    '@media(max-width:400px){.hubnav-in{padding:0 10px!important;gap:6px}.hubnav .hub-links{gap:2px}.hubnav .hub-links a{padding:8px 7px}.hubnav .hub-tools{margin-left:0}' +
+    '.hubnav .hub-name{display:flex;flex-direction:column;font-size:13.5px;line-height:1.1}.hubnav a.hub-brand{gap:7px}}' +
+    // very small phones: the logo alone, with the name kept for screen readers
+    '@media(max-width:340px){.hubnav .hub-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}' +
     /* light mode bar */
     '[data-mode="light"] .hubnav{background:#F7F5F0;color:#1C1F26;border-bottom-color:#E3E0D8}' +
     '[data-mode="light"] .hubnav a{color:#5E6470}[data-mode="light"] .hubnav a:hover{color:#1C1F26;background:#F1EEE7}' +
@@ -348,5 +353,84 @@
       if (lastFocus && lastFocus.focus) try { lastFocus.focus(); } catch (e) {}
     }
     return {open: open, close: close, toggle: function () { el && el.classList.contains('on') ? close() : open(); }};
+  })();
+
+  /* Tables and charts in a box that scrolls sideways can only be scrolled from the keyboard if the box can
+     take focus. Each such box with nothing focusable inside gets tabindex="0" and a name (the heading of its
+     card), and loses them again when it no longer scrolls (a wider window, or the content changed). */
+  (function scrollAreas() {
+    var MARK = 'data-ct-scroll';
+    var st = document.createElement('style');
+    st.textContent = '[' + MARK + ']:focus-visible{outline:2px solid #C2410C;outline-offset:2px}' +
+      'html[data-mode="dark"] [' + MARK + ']:focus-visible{outline-color:#F08A4B}';
+    (document.head || document.documentElement).appendChild(st);
+    var FOCUSABLE = 'a[href],button,input,select,textarea,summary,[tabindex]:not([tabindex="-1"])';
+    function scrolls(el) {
+      if (el.scrollWidth <= el.clientWidth + 1) return false;
+      var o = getComputedStyle(el).overflowX;
+      return o === 'auto' || o === 'scroll';
+    }
+    function focusableInside(el) {
+      var list = el.querySelectorAll(FOCUSABLE);
+      for (var i = 0; i < list.length; i++) if (list[i].getClientRects().length) return true;
+      return false;
+    }
+    function label(el) {
+      var box = el.closest('section,.card,.blk,.sec,[data-pdf-block]') || el.parentElement;
+      var h = box && box.querySelector('h1,h2,h3,h4');
+      var t = h ? h.textContent.replace(/\s+/g, ' ').trim() : '';
+      return (t || 'Table') + ', scrolls sideways';
+    }
+    function unmark(el) {
+      el.removeAttribute(MARK); el.removeAttribute('tabindex');
+      if (el.getAttribute('data-ct-scroll-label') !== null) { el.removeAttribute('aria-label'); el.removeAttribute('data-ct-scroll-label'); }
+      if (el.getAttribute('data-ct-scroll-role') !== null) { el.removeAttribute('role'); el.removeAttribute('data-ct-scroll-role'); }
+    }
+    function scan() {
+      if (!document.body) return;
+      var seen = [];
+      var start = document.body.querySelectorAll('table,svg,canvas');
+      for (var i = 0; i < start.length; i++) {
+        var el = start[i];
+        if (el.tagName === 'svg' && el.closest('button,a,label')) continue;   // icons
+        for (var up = 0; el && el !== document.body && up < 8; up++, el = el.parentElement) {
+          if (seen.indexOf(el) >= 0) break;
+          if (!el.getClientRects().length || !scrolls(el)) continue;
+          seen.push(el);
+        }
+      }
+      // innermost first, so an outer box that holds a marked table counts it as focusable
+      seen.sort(function (a, b) { return a.contains(b) ? 1 : b.contains(a) ? -1 : 0; });
+      seen.forEach(function (el) {
+        if (el.hasAttribute(MARK)) return;
+        if (el.hasAttribute('tabindex') || focusableInside(el)) return;
+        el.setAttribute(MARK, ''); el.setAttribute('tabindex', '0');
+        if (!el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) { el.setAttribute('aria-label', label(el)); el.setAttribute('data-ct-scroll-label', ''); }
+        if (el.tagName !== 'TABLE' && !el.hasAttribute('role')) { el.setAttribute('role', 'region'); el.setAttribute('data-ct-scroll-role', ''); }
+      });
+      var marked = document.querySelectorAll('[' + MARK + ']');
+      for (var j = 0; j < marked.length; j++) if (seen.indexOf(marked[j]) < 0) unmark(marked[j]);
+      // two tables under one heading get "table 1", "table 2", so each has its own name
+      var byName = {};
+      [].forEach.call(document.querySelectorAll('[data-ct-scroll-label]'), function (el) {
+        var base = label(el); (byName[base] = byName[base] || []).push(el);
+      });
+      Object.keys(byName).forEach(function (base) {
+        var list = byName[base];
+        list.forEach(function (el, k) {
+          el.setAttribute('aria-label', list.length > 1 ? base.replace(', scrolls sideways', ', table ' + (k + 1) + ', scrolls sideways') : base);
+        });
+      });
+    }
+    var t = null;
+    function later() { clearTimeout(t); t = setTimeout(scan, 400); }
+    function go() {
+      scan();
+      new MutationObserver(function (list) {
+        for (var i = 0; i < list.length; i++) if (list[i].type === 'childList') { later(); return; }
+      }).observe(document.body, {childList: true, subtree: true});
+      addEventListener('resize', later);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   })();
 })();

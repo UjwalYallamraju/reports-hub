@@ -905,15 +905,19 @@ async function loadFile(file){
   if(typeof XLSX==='undefined'){showError('The spreadsheet reader did not load. Check your connection and reload the page.');return;}
   try{
     const buf=await file.arrayBuffer();
+    const bad=window.CTFileProblem?CTFileProblem(file.name,buf):'';
+    if(bad)throw new Error(bad);
     const wb=await CTReadBook(buf,{type:'array'});
-    let ds=null,lastErr=null;
+    let ds=null,lastErr=null,anyRows=false;
     for(const name of wb.SheetNames){
       try{
         keepIds(wb.Sheets[name]);
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:null,blankrows:false});
+        if(rows.length)anyRows=true;
         ds=parseRows(rows);break;
       }catch(e){lastErr=e;}
     }
+    if(!ds&&!anyRows)throw new Error(window.CTSheetEmpty?CTSheetEmpty(file.name):'The file has no rows of data.');
     if(!ds)throw lastErr||new Error('The file has no readable sheets.');
     start(ds,file.name);
   }catch(e){

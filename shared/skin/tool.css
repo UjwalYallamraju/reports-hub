@@ -52,13 +52,13 @@
   .ct-back{padding:0 9px!important}
 }
 @media print{.ct-bar{display:none!important}}
-/* cut-off report on phones: mode switch full width, download buttons in one scrolling row */
+/* cut-off report on phones: mode switch full width, download buttons wrap so every one is in view */
 @media (max-width:640px){
   .ct-bar #modes{width:100%;display:flex}
   .ct-bar #modes button{flex:1}
-  .ct-bar #pdfbox:not([hidden]){display:flex!important;flex-wrap:nowrap!important;align-items:center;gap:8px;width:100%;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-  .ct-bar #pdfbox::-webkit-scrollbar{display:none}
-  .ct-bar #pdfbox>*{flex:none;white-space:nowrap}
+  .ct-bar #pdfbox:not([hidden]){display:flex!important;flex-wrap:wrap!important;align-items:center;gap:8px;width:100%}
+  .ct-bar #pdfbox>*{white-space:nowrap}
+  .ct-bar #pdfbox .ck{flex:1 0 100%}
 }
 
 /* the shared footer brings its own top spacing, so the tools' extra bottom padding goes */

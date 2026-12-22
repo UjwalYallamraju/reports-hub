@@ -3,6 +3,7 @@
   --bg:#15171C; --panel:#1C1F25; --ink:#ECEAE4; --muted:#A3A7AE; --line:#2C3038; --soft:#202329;
   --brand:#F08A4B; --data:#7FA6CF; --brand-soft:#3A3F48; --pass:#6DBE95; --fail:#E2716A; --focus:#F08A4B; --onbrand:#15171C;
   --b1:#6DBE95; --b2:#4C8F6E; --b3:#D9A441; --b4:#C9875C; --b5:#E2716A;
+  --b1t:#14161B; --b2t:#14161B; --b3t:#14161B; --b4t:#14161B; --b5t:#14161B;
 }
 :root:not([data-theme="light"]) .btn.primary,:root[data-theme="dark"] .btn.primary{color:#15171C}
 h1,h2,h3,.drop strong,.settings .filebar b,.grp b,.kpi b,.cathead b{font-family:Sora,Inter,system-ui,sans-serif!important}
