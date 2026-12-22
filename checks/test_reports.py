@@ -7,7 +7,7 @@ import openpyxl
 import pytest
 from pypdf import PdfReader
 
-from conftest import TOOLS, download, kpis, load_sample, open_tool
+from conftest import TOOLS, download, kpis, load_sample, open_tool, switch_on
 
 # First four headline numbers for each tool's sample file.
 EXPECTED = {
@@ -38,6 +38,7 @@ def _pdfs(path):
 
 @pytest.mark.parametrize("tool", TOOLS)
 def test_pdf_download(page, tool, tmp_path):
+    switch_on(page, "cover")
     open_tool(page, tool)
     load_sample(page, tool)
     pdfs = _pdfs(download(page, TOOLS[tool]["pdf"], tmp_path))
@@ -72,6 +73,7 @@ def test_copy_summary(browser, site, tool):
     ctx.route("https://fonts.**", lambda r: r.abort())
     page = ctx.new_page()
     page.site = site
+    switch_on(page, "summary")
     open_tool(page, tool)
     assert not page.locator(".ct-sum-btn").is_visible(), "summary button shown before there is a report"
     load_sample(page, tool)

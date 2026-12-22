@@ -462,6 +462,7 @@
   var AP = HTMLAnchorElement.prototype, prevClick = AP.click, prevDispatch = AP.dispatchEvent;
   function eligible(a) {
     if (!toolS.enabled || a.__ctCover) return false;
+    if (window.CTFeatures && !window.CTFeatures.on('cover')) return false;   // the Cover page feature is switched off
     var name = a.getAttribute('download') || '';
     return !!name && blobs.has(a.href) && WANT(name, Date.now() - lastBtnAt < 600000 ? lastBtn : '') && !!content();
   }
@@ -525,7 +526,7 @@
 
   var ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>';
   var btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'ct-cover-btn'; btn.hidden = true;
+  btn.type = 'button'; btn.className = 'ct-cover-btn'; btn.hidden = true; btn.setAttribute('data-feature', 'cover');
   btn.innerHTML = ICON + '<span>Cover page</span><i></i>';
   var setBtn = function () { btn.lastChild.textContent = toolS.enabled ? 'On' : 'Off'; };
   setBtn();
@@ -533,7 +534,7 @@
   // "Copy summary": a few plain lines about the report, ready to paste into WhatsApp or an email.
   var SUM_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h2"/></svg>';
   var sbtn = document.createElement('button');
-  sbtn.type = 'button'; sbtn.className = 'ct-cover-btn ct-sum-btn'; sbtn.hidden = true;
+  sbtn.type = 'button'; sbtn.className = 'ct-cover-btn ct-sum-btn'; sbtn.hidden = true; sbtn.setAttribute('data-feature', 'summary');
   sbtn.title = 'Copy a short summary of this report to paste into WhatsApp or an email';
   sbtn.innerHTML = SUM_ICON + '<span>Copy summary</span>';
   var live = document.createElement('span');
@@ -587,6 +588,7 @@
   // the two buttons stay side by side, at the right of the bar, and wrap together on narrow screens
   var pair = document.createElement('div');
   pair.className = 'ct-bar-actions';
+  if (window.CTFeatures) pair.appendChild(window.CTFeatures.button());   // always shown, so the extras can be switched on
   pair.appendChild(sbtn); pair.appendChild(btn);
   var placeBtn = function () {
     var bar = document.querySelector('.ct-bar'); if (!bar) return;

@@ -151,6 +151,7 @@ tr:hover td{background:#F1EEE7}
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
+<script src="../shared/features.js"></script>
 <script src="../shared/test-memory.js"></script>
 <script src="../shared/history.js"></script>
 <header class="top ct-bar">
@@ -721,7 +722,7 @@ function whatIfHTML(A) {
   if (!state.att.length || !(max > 0)) return '';
   const w = Math.min(max, Math.max(0, state.whatIf ?? pass));
   const step = Number.isInteger(max) && state.att.every(a => Number.isInteger(a.score)) ? 1 : 0.5;
-  return `<div class="sec" id="whatif"><h2>Try a different pass mark</h2>
+  return `<div class="sec" id="whatif" data-feature="whatif"><h2>Try a different pass mark</h2>
     <p class="cap">Move the slider to see how many students would pass at another mark. Nothing in the report changes until you choose to use the new mark.</p>
     <div class="wi-ctl"><input type="range" id="wi-range" min="0" max="${max}" step="${step}" value="${w}" aria-label="Pass mark to try" aria-describedby="wi-out"><output id="wi-val" for="wi-range">${num(w)}/${num(max)}</output></div>
     <div id="wi-out" aria-live="polite">${whatIfOut(A, w)}</div></div>`;

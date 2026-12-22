@@ -5,7 +5,7 @@ import io
 
 from pypdf import PdfReader
 
-from conftest import SAMPLES, TOOLS, load_sample, open_tool
+from conftest import SAMPLES, TOOLS, load_sample, open_tool, switch_on
 
 PNG = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
@@ -53,6 +53,7 @@ def test_one_tool_fills_the_others_live(page, browser):
 
 
 def test_cover_page_uses_the_profile(page, tmp_path):
+    switch_on(page, "cover")
     open_tool(page, "group")
     page.evaluate("localStorage.clear(); CTProfile.set({collegeName: 'SVEC Tirupati', preparedBy: 'Placement Cell'})")
     open_tool(page, "group")

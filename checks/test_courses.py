@@ -4,7 +4,15 @@ related tests, averages by how much of each course is done (checked against an i
 import openpyxl
 from pypdf import PdfReader
 
-from conftest import SAMPLES, download, load_sample, open_tool
+import pytest
+
+from conftest import SAMPLES, download, load_sample, open_tool, switch_on
+
+
+@pytest.fixture(autouse=True)
+def _switched_on(page):
+    """These checks are about an optional feature, which starts off."""
+    switch_on(page, "courses")
 
 COURSES = SAMPLES / "Course Progress - All Sections.xlsx"
 

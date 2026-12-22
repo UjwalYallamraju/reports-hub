@@ -174,7 +174,7 @@
       var list = p.items.map(function (x) { return esc(x.course.label) + ' <small>(' + Math.round(x.v) + '% done, ' + pc(x.s) + ' in ' + esc(x.against) + ')</small>'; }).join('<br>');
       return '<tr><td class="num">' + (i + 1) + '</td><td class="name">' + nm(p.r) + '</td><td>' + esc(p.r.group) + '</td><td class="num">' + p.items.length + '</td><td>' + list + '</td></tr>';
     }).join('');
-    return '<section class="blk" id="s-courses"><h2>Course progress and test scores</h2>' +
+    return '<section class="blk" id="s-courses" data-feature="courses"><h2>Course progress and test scores</h2>' +
       '<p class="lead">' + lead + '</p>' +
       '<ul class="obs">' + L.per.map(function (p) { return '<li class="info"><span><span class="sr">Note: </span>' + esc(p.sentence) + '</span></li>'; }).join('') + '</ul>' +
       '<h3 class="sub-h">Average test score by how much of each course is done</h3>' +

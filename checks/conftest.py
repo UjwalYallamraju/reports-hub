@@ -1,5 +1,6 @@
 """Shared set-up for the site checks: a local web server for the repo, one browser, and helpers
 for opening a tool, loading files and catching downloads. See checks/README.md."""
+import json
 import functools
 import http.server
 import pathlib
@@ -67,6 +68,12 @@ def page(browser, site):
     pg.site = site
     yield pg
     ctx.close()
+
+
+def switch_on(pg, *keys):
+    """Switch on optional features (they start off) for every page this test opens, also after localStorage.clear()."""
+    pg.context.add_init_script("""(() => { let s = {}; try { s = JSON.parse(localStorage.getItem('ctr.features') || '{}') || {}; } catch (e) {}
+      %s.forEach(k => s[k] = true); localStorage.setItem('ctr.features', JSON.stringify(s)); })()""" % json.dumps(list(keys)))
 
 
 def open_tool(pg, tool, query=""):

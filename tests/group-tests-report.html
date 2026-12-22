@@ -209,6 +209,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
 <body>
 <script src="../shared/hub-nav.js" data-root="../" data-section="tests"></script>
 <script src="../shared/profile.js"></script>
+<script src="../shared/features.js"></script>
 <script src="../shared/test-memory.js"></script>
 
 <header class="topbar ct-bar">
@@ -313,12 +314,15 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
         <label class="check"><input type="checkbox" id="fAnnex" checked><span>Student-wise results for every student</span></label>
         <label class="check"><input type="checkbox" id="fNames" checked><span>Show student names in top and at-risk lists</span></label>
         <p class="hint">When names are off, those lists show the Member Id instead.</p>
+        <div data-feature="courses">
         <hr>
         <h2>Course progress (optional)</h2>
         <p class="hint">Add the course progress export for the same students to see how course completion and test scores go together.</p>
         <div class="field" id="clFile" hidden><span class="lab" id="clName"></span><button type="button" class="link-btn" id="btnClRemove">Remove</button></div>
         <div class="actions"><button type="button" class="btn block" id="btnClAdd">Add course progress file</button></div>
         <input type="file" id="clInput" data-extra-file accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden>
+        </div>
+        <div data-feature="cards">
         <hr>
         <h2>Student report cards</h2>
         <p class="hint">One page per student: score in every test against the section average, rank, trend and the tests to work on. Uses the section and pass mark chosen above.</p>
@@ -328,6 +332,7 @@ section.blk>.lead{color:var(--muted);margin-top:4px;font-size:14px;max-width:46e
           <button type="button" class="btn block" id="btnCards">Download cards for all students (ZIP)</button>
         </div>
         <p class="hint" id="rcMsg" role="status" aria-live="polite"></p>
+        </div>
       </aside>
       <div class="report" id="report"></div>
     </div>
@@ -1253,7 +1258,7 @@ async function downloadPdf(){
     };
     const cfg={title:state.cfg.title||'Test Analysis Report',institution:state.cfg.institution.trim(),preparedBy:state.cfg.preparedBy.trim(),
       batch:state.cfg.batch,scope:scopeLabel(),date:today(),annexure:state.cfg.annexure,names:state.cfg.names,logo:state.cfg.logo,
-      courseLink:window.CTCourseLink?CTCourseLink.pdfData(A):null};
+      courseLink:window.CTCourseLink&&(!window.CTFeatures||CTFeatures.on('courses'))?CTCourseLink.pdfData(A):null};
     const doc=buildPdf(window.jspdf.jsPDF,A,cfg,img);
     const blob=doc.output('blob');
     const scope=state.opts.group==='all'?'':'-'+slug(state.opts.group);
@@ -1265,7 +1270,7 @@ async function downloadXlsx(){
   if(typeof XLSX==='undefined'){toast('The spreadsheet tools did not load. Reload the page and try again.');return;}
   try{
     const wb=XLSX.utils.book_new();
-    summarySheets(state.A).concat(window.CTCourseLink?CTCourseLink.sheets(state.A):[]).forEach(s=>{
+    summarySheets(state.A).concat(window.CTCourseLink&&(!window.CTFeatures||CTFeatures.on('courses'))?CTCourseLink.sheets(state.A):[]).forEach(s=>{
       const ws=XLSX.utils.aoa_to_sheet(s.rows);
       ws['!cols']=s.rows[0].map((h,i)=>({wch:Math.min(38,Math.max(10,String(h).length+2,...s.rows.slice(1,40).map(r=>String(r[i]==null?'':r[i]).length+2)))}));
       XLSX.utils.book_append_sheet(wb,ws,s.name);

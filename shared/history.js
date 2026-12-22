@@ -153,7 +153,7 @@
   function build() {
     style();
     panel = document.createElement('section');
-    panel.className = 'ct-hist'; panel.id = 'semester-history'; panel.setAttribute('aria-labelledby', 'ct-hist-h');
+    panel.className = 'ct-hist'; panel.id = 'semester-history'; panel.setAttribute('data-feature', 'history'); panel.setAttribute('aria-labelledby', 'ct-hist-h');
     panel.innerHTML =
       '<h2 id="ct-hist-h">Semester history</h2>' +
       '<p class="ct-note">Save each report here to see how results change over the semester. Saved reports, including student names and scores, are kept in this browser on this computer only. Use "Download history file" to keep a copy or move it to another computer.</p>' +

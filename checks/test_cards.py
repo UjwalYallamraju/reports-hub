@@ -5,7 +5,15 @@ import zipfile
 
 from pypdf import PdfReader
 
-from conftest import load_sample, open_tool
+import pytest
+
+from conftest import load_sample, open_tool, switch_on
+
+
+@pytest.fixture(autouse=True)
+def _switched_on(page):
+    """These checks are about an optional feature, which starts off."""
+    switch_on(page, "cards")
 
 
 def test_one_card(page, tmp_path):
